@@ -119,7 +119,7 @@ export default function HowItWorks() {
               {STEPS.map((step, index) => (
                 <span
                   key={step.title}
-                  className={`absolute top-1/2 size-2 -translate-1/2 rounded-full border transition-colors duration-500 ${index <= position + 0.001 ? "border-paper bg-paper" : "border-line bg-[#0a0a0a]"}`}
+                  className={`absolute top-1/2 size-2 -translate-1/2 rounded-full border transition-colors duration-500 ${index <= position + 0.001 ? "border-paper bg-paper" : "border-line bg-[#050505]"}`}
                   style={{ left: `${(index / last) * 100}%` }}
                 />
               ))}

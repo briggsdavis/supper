@@ -7,6 +7,7 @@ import type {
   TextareaHTMLAttributes,
 } from "react"
 import { Link, type LinkProps } from "react-router"
+import { pill, PillFace } from "./pill.tsx"
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ")
 
@@ -24,20 +25,43 @@ const btn = (variant: Variant, className?: string) =>
     className,
   )
 
+// Primary and ghost buttons are the 3D chrome pill; danger stays a plain outline.
 export function Button({
   variant = "primary",
   className,
+  children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return <button className={btn(variant, className)} {...props} />
+  if (variant === "danger")
+    return (
+      <button className={btn(variant, className)} {...props}>
+        {children}
+      </button>
+    )
+  return (
+    <button className={cx(pill, "px-6 text-[0.8rem]", className)} {...props}>
+      <PillFace>{children}</PillFace>
+    </button>
+  )
 }
 
 export function ButtonLink({
   variant = "primary",
   className,
+  children,
   ...props
 }: LinkProps & { variant?: Variant }) {
-  return <Link className={btn(variant, className)} {...props} />
+  if (variant === "danger")
+    return (
+      <Link className={btn(variant, className)} {...props}>
+        {children}
+      </Link>
+    )
+  return (
+    <Link className={cx(pill, "px-6 text-[0.8rem]", className)} {...props}>
+      <PillFace>{children}</PillFace>
+    </Link>
+  )
 }
 
 const FIELD =

@@ -1,32 +1,16 @@
 import { useQuery_experimental } from "convex/react"
-import { type ReactNode, useLayoutEffect, useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
 import { Brand, SiteFooter } from "./components/marketing.tsx"
+import { pill, PillFace, RollText } from "./components/pill.tsx"
 import { AnnouncementBar, SitePopup } from "./components/site-promotions.tsx"
 import { routeEntered } from "./route-motion.ts"
 import { useSmoothScroll } from "./smooth-scroll.ts"
 
 const navLink =
   "group inline-flex py-2 text-[1.006rem] font-medium tracking-[0.08em] text-paper/60 uppercase transition-colors duration-300 hover:text-paper aria-[current=page]:text-paper max-md:text-[0.8625rem]"
-
-// Hover: the label slides up out of view while an identical copy rolls up from below.
-function RollText({ children }: { children: ReactNode }) {
-  return (
-    <span className="relative inline-flex overflow-hidden">
-      <span className="block transition-transform duration-500 ease-site group-hover:-translate-y-full group-focus-visible:-translate-y-full motion-reduce:transition-none">
-        {children}
-      </span>
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 block translate-y-full transition-transform duration-500 ease-site group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none"
-      >
-        {children}
-      </span>
-    </span>
-  )
-}
 
 function NavItem({ to, end, children }: { to: string; end?: boolean; children: string }) {
   return (
@@ -80,9 +64,9 @@ export default function App() {
               <NavItem to="/contact">Contact</NavItem>
               <Link
                 to="/dinners"
-                className="inline-flex min-h-11 items-center rounded-full border border-paper bg-paper px-5 text-[0.86rem] font-semibold tracking-[0.08em] text-neutral-950 uppercase transition-colors duration-500 [text-shadow:none] hover:bg-transparent hover:text-paper max-md:min-h-9 max-md:px-3.5 max-md:text-[0.75rem]"
+                className={`${pill} min-h-11 px-6 text-[0.86rem] max-md:min-h-9 max-md:px-4 max-md:text-[0.75rem]`}
               >
-                Buy tickets
+                <PillFace>Buy tickets</PillFace>
               </Link>
             </div>
           </header>

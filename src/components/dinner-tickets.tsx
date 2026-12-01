@@ -141,7 +141,7 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
               <div role="group" aria-label="Ticket quantity" className="flex items-center gap-1.5">
                 <Button
                   type="button"
-                  className="size-14 bg-neutral-500 p-0 text-2xl hover:bg-neutral-400"
+                  className="size-14 p-0 text-2xl"
                   aria-label="Remove one ticket"
                   disabled={qty <= 1}
                   onClick={() => setQty(Math.max(1, qty - 1))}

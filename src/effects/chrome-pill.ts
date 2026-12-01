@@ -1,0 +1,261 @@
+import { PRISM_COAT } from "./chrome-cutlery.ts"
+import { HEAD, link, QUAD_VERT } from "./chrome-lens.ts"
+
+// A raymarched chrome pill with the disc's prism coat. One WebGL context renders every button:
+// each visible button gets drawn into the shared canvas, then copied into its own 2D canvas.
+
+const FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+uniform vec2 uRes;
+uniform vec2 uHalf;
+uniform float uSeed;
+uniform float uHover;
+uniform float uLay;
+${HEAD.replace("const float CAM = 3.2;", "const float CAM = 9.0;")}
+
+float plate(float d, float z, float h, float r) {
+  vec2 w = vec2(d + r, abs(z) - h + r);
+  return min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - r;
+}
+
+float stadium(vec2 p, vec2 b) {
+  vec2 q = abs(p) - vec2(b.x - b.y, 0.0);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - b.y;
+}
+
+// Slow drift so the pill and its reflections are never quite still, plus a small lean
+// toward the pointer.
+vec3 space(vec3 p) {
+  float t = uTime + uSeed;
+  vec2 lean = clamp(uLight, -1.0, 1.0);
+  p.yz = rot(0.09 * sin(t * 0.37) + lean.y * 0.1 + 0.12) * p.yz;
+  p.xz = rot((0.05 * sin(t * 0.29 + 1.3) - lean.x * 0.06) / max(uHalf.x, 1.0)) * p.xz;
+  return p;
+}
+
+float map(vec3 p) {
+  vec3 q = space(p);
+  return plate(stadium(q.xy, uHalf), q.z, 0.17, 0.14) * 0.9;
+}
+
+${PRISM_COAT}
+
+vec3 normalAt(vec3 p) {
+  vec2 k = vec2(1.0, -1.0) * 0.0008;
+  return normalize(k.xyy * map(p + k.xyy) + k.yyx * map(p + k.yyx) + k.yxy * map(p + k.yxy) + k.xxx * map(p + k.xxx));
+}
+
+vec3 shade(vec3 pos, vec3 rd) {
+  vec3 n = normalAt(pos);
+  vec3 l = space(pos);
+  // A soft swell across the face, like the disc's pressed rings.
+  float edge = 1.0 - smoothstep(0.0, uHalf.y, -stadium(l.xy, uHalf));
+  float run = uHalf.x - uHalf.y;
+  vec2 off = l.xy - vec2(clamp(l.x, -run, run), 0.0);
+  vec3 radial = vec3(off / (length(off) + 1e-3), 0.0);
+  n = normalize(n + 0.18 * edge * radial + 0.04 * vec3(sin(l.x * 2.1 + uTime * 0.2), sin(l.y * 3.0), 0.0));
+  return prism(l * vec3(0.55, 0.9, 1.0), n, -rd, 0.05) * (1.0 + 0.35 * uHover);
+}
+
+void main() {
+  vec2 p = (vUv * 2.0 - 1.0) * vec2(uRes.x / uRes.y, 1.0);
+  vec3 ro = vec3(0.0, 0.0, CAM);
+  vec3 rd = normalize(vec3(p, -CAM));
+  float px = 2.0 / (uRes.y * CAM);
+  // Start just in front of the pill and stop just behind it, measured along z.
+  float t = (CAM - 1.0) / -rd.z;
+  float prevD = 1e9;
+  float prevT = t;
+  float cover = 0.0;
+  float edge = 0.0;
+  bool hit = false;
+  for (int i = 0; i < 160; i++) {
+    float d = map(ro + rd * t);
+    if (d < 0.25 * px * t) {
+      hit = true;
+      break;
+    }
+    if (cover == 0.0 && d > prevD && prevD < px * prevT) {
+      cover = 1.0 - prevD / (px * prevT);
+      edge = prevT;
+    }
+    prevD = d;
+    prevT = t;
+    t += d;
+    if (ro.z + rd.z * t < -1.0) break;
+  }
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+  if (hit) {
+    col = shade(ro + rd * t, rd);
+    alpha = 1.0;
+  } else if (cover > 0.0) {
+    col = shade(ro + rd * edge, rd);
+    alpha = cover;
+  }
+  col = 1.0 - exp(-col * 1.15);
+  col = mix(col, col * col * (3.0 - 2.0 * col), 0.35);
+  outColor = vec4(col * alpha, alpha);
+}`
+
+type Item = {
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+  host: HTMLElement
+  seed: number
+  visible: boolean
+  hover: number
+  light: { x: number; y: number }
+}
+
+const pointer = { x: 0, y: 0, moved: false }
+const items = new Set<Item>()
+let engine: ReturnType<typeof createEngine> | null | undefined
+let raf = 0
+let last = 0
+let resize: ResizeObserver | undefined
+let seen: IntersectionObserver | undefined
+const reduced =
+  typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null
+
+function createEngine() {
+  const canvas = document.createElement("canvas")
+  const gl = canvas.getContext("webgl2", {
+    alpha: true,
+    premultipliedAlpha: true,
+    antialias: false,
+    preserveDrawingBuffer: true,
+  })
+  if (!gl) return null
+  let program: WebGLProgram
+  try {
+    program = link(gl, QUAD_VERT, FRAG)
+  } catch (error) {
+    console.error(error)
+    return null
+  }
+  const quad = gl.createVertexArray()
+  gl.bindVertexArray(quad)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  gl.useProgram(program)
+  const u = (name: string) => gl.getUniformLocation(program, name)
+  const U = {
+    res: u("uRes"),
+    half: u("uHalf"),
+    seed: u("uSeed"),
+    hover: u("uHover"),
+    lay: u("uLay"),
+    time: u("uTime"),
+    light: u("uLight"),
+  }
+  gl.uniform1f(U.lay, 0.15)
+
+  return {
+    draw(item: Item, time: number) {
+      const w = item.canvas.width
+      const h = item.canvas.height
+      if (!w || !h) return
+      if (canvas.width < w || canvas.height < h) {
+        canvas.width = Math.max(canvas.width, w)
+        canvas.height = Math.max(canvas.height, h)
+      }
+      const aspect = w / h
+      gl.viewport(0, 0, w, h)
+      gl.uniform2f(U.res, w, h)
+      // Leave room for the lean and perspective so the edges never clip.
+      gl.uniform2f(U.half, aspect * 0.95 - 0.1, 0.82)
+      gl.uniform1f(U.seed, item.seed)
+      gl.uniform1f(U.hover, item.hover)
+      gl.uniform1f(U.time, time)
+      gl.uniform2f(U.light, item.light.x, item.light.y)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      item.ctx.clearRect(0, 0, w, h)
+      item.ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h)
+    },
+  }
+}
+
+function frame(now: number) {
+  raf = items.size ? requestAnimationFrame(frame) : 0
+  // 40fps is plenty for a slow shimmer and keeps many buttons cheap.
+  if (now - last < 24) return
+  last = now
+  if (!engine) return
+  const still = reduced?.matches ?? false
+  const time = still ? 0 : now / 1000
+  for (const item of items) {
+    if (!item.visible) continue
+    const rect = item.host.getBoundingClientRect()
+    const target = item.host.matches(":hover, :focus-visible") ? 1 : 0
+    item.hover += (target - item.hover) * 0.15
+    const idle = still || !pointer.moved
+    const tx = idle ? 0 : Math.max(-1, Math.min(1, ((pointer.x - rect.left) / rect.width) * 2 - 1))
+    const ty = idle ? 0 : Math.max(-1, Math.min(1, 1 - ((pointer.y - rect.top) / rect.height) * 2))
+    item.light.x += (tx - item.light.x) * 0.08
+    item.light.y += (ty - item.light.y) * 0.08
+    engine.draw(item, time)
+  }
+}
+
+function start() {
+  if (engine === undefined) {
+    engine = createEngine()
+    if (!engine) document.documentElement.classList.add("supper-no-pill")
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        pointer.x = e.clientX
+        pointer.y = e.clientY
+        pointer.moved = true
+      },
+      { passive: true },
+    )
+    resize = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const item = [...items].find((i) => i.canvas === entry.target)
+        if (!item) continue
+        const dpr = Math.min(devicePixelRatio, 2)
+        item.canvas.width = Math.max(1, Math.round(entry.contentRect.width * dpr))
+        item.canvas.height = Math.max(1, Math.round(entry.contentRect.height * dpr))
+      }
+    })
+    seen = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const item = [...items].find((i) => i.canvas === entry.target)
+        if (item) item.visible = entry.isIntersecting
+      }
+    })
+  }
+  if (!raf && engine) raf = requestAnimationFrame(frame)
+}
+
+export function mountPill(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d")
+  const host = canvas.parentElement
+  if (!ctx || !host) return () => {}
+  start()
+  if (!engine) return () => {}
+  const item: Item = {
+    canvas,
+    ctx,
+    host,
+    seed: Math.random() * 100,
+    visible: false,
+    hover: 0,
+    light: { x: 0, y: 0 },
+  }
+  items.add(item)
+  resize?.observe(canvas)
+  seen?.observe(canvas)
+  if (!raf) raf = requestAnimationFrame(frame)
+  return () => {
+    items.delete(item)
+    resize?.unobserve(canvas)
+    seen?.unobserve(canvas)
+  }
+}

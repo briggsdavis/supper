@@ -8,6 +8,7 @@ import { smoothScrollTo } from "../smooth-scroll.ts"
 import { DetailLink, useImageTransition } from "./detail-link.tsx"
 import HowItWorks from "./how-it-works.tsx"
 import { mono, outlineButton, Reveal, section, sectionTitle } from "./marketing.tsx"
+import { PillFace } from "./pill.tsx"
 
 function scrollToPlaying(event: MouseEvent<HTMLAnchorElement>) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -319,7 +320,7 @@ export default function HomeSections() {
         <FilmGallery />
         <div className="mt-12 flex justify-center max-sm:mt-8.5">
           <Link to="/movies" className={outlineButton}>
-            Discover more films
+            <PillFace>Discover more films</PillFace>
           </Link>
         </div>
       </section>
@@ -354,7 +355,7 @@ export default function HomeSections() {
         )}
         <div className="mt-8.5 flex justify-center">
           <Link to="/contact" className={outlineButton}>
-            Make it a movie night
+            <PillFace>Make it a movie night</PillFace>
           </Link>
         </div>
       </section>

@@ -110,7 +110,7 @@ function Picker({
       <div className="sticky bottom-4 mt-10 flex justify-center gap-3">
         <Button
           variant="ghost"
-          className="bg-[#0a0a0a]"
+          className="bg-[#050505]"
           disabled={busy}
           onClick={() => void finish([])}
         >

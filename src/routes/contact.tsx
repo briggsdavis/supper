@@ -1,6 +1,7 @@
 import type { FormEvent } from "react"
 import Faq from "../components/faq.tsx"
 import { ChromeDisc, solidButton } from "../components/marketing.tsx"
+import { PillFace } from "../components/pill.tsx"
 
 const label =
   "grid gap-1.25 font-mono text-xs tracking-[0.055em] text-muted motion-safe:animate-enter"
@@ -68,7 +69,7 @@ export default function Contact() {
               className={`${solidButton} justify-self-start motion-safe:animate-enter motion-safe:[animation-delay:500ms]`}
               type="submit"
             >
-              Open email draft
+              <PillFace>Open email draft</PillFace>
             </button>
           </form>
         </div>

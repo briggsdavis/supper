@@ -282,13 +282,14 @@ export function createMetalMark(canvas: HTMLCanvasElement): ChromeScene | null {
       // Ignore large gaps after a resize or returning to a hidden tab.
       if (!still && !wasStill && elapsed > 0 && elapsed < 0.15) {
         const scrollSpeed = Math.abs(scroll - previousScroll) / elapsed
-        const fling = Math.max(-6, Math.min(6, (pushX + pushY * 0.35) * 0.012))
+        const fling = Math.max(-3, Math.min(3, (pushX + pushY * 0.35) * 0.006))
         speed += fling
         const floor = Math.sign(speed || 1) * (idleSpeed + Math.min(scrollSpeed / 1500, 1.25))
-        speed = floor + (speed - floor) * Math.exp(-2.2 * elapsed)
+        speed = floor + (speed - floor) * Math.exp(-1.6 * elapsed)
         if (Math.abs(speed) < idleSpeed) speed = Math.sign(speed || 1) * idleSpeed
         angle = (angle + speed * elapsed) % (2 * Math.PI)
-        const follow = -Math.expm1(-14 * elapsed)
+        // Ease toward the pointer slowly so the mark glides instead of snapping.
+        const follow = -Math.expm1(-3.5 * elapsed)
         tilt = { x: tilt.x + (aim.x - tilt.x) * follow, y: tilt.y + (aim.y - tilt.y) * follow }
       } else {
         speed = idleSpeed
@@ -298,11 +299,11 @@ export function createMetalMark(canvas: HTMLCanvasElement): ChromeScene | null {
       previousScroll = scroll
       lastFrame = time
       wasStill = still
-      const yaw = still ? restingAngle : angle + tilt.x * 0.9
-      const pitch = 0.1 + (still ? 0 : Math.sin(angle) * 0.075 + tilt.y * 0.8)
+      const yaw = still ? restingAngle : angle + tilt.x * 0.7
+      const pitch = 0.1 + (still ? 0 : Math.sin(angle) * 0.075 + tilt.y * 0.6)
       gl.uniform2f(pose, yaw, pitch)
       gl.uniform1f(uTime, still ? 0 : time)
-      const glow = -Math.expm1(-6 * Math.max(0, Math.min(elapsed, 0.1)))
+      const glow = -Math.expm1(-3 * Math.max(0, Math.min(elapsed, 0.1)))
       const target = inside ? { x: lightX, y: lightY } : { x: 0, y: 0 }
       light = {
         x: light.x + (target.x - light.x) * glow,

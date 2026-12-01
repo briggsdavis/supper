@@ -7,6 +7,7 @@ import { createChromeCutlery } from "../effects/chrome-cutlery.ts"
 import { createMetalMark } from "../effects/metal-mark.ts"
 import { errorText } from "../lib.ts"
 import ChromeCanvas from "./chrome-canvas.tsx"
+import { pill, PillFace } from "./pill.tsx"
 
 const createContactDisc = (canvas: HTMLCanvasElement) =>
   createChromeCutlery(canvas, "flame", true, () => 1, 0, true, -0.95, 0.12)
@@ -15,10 +16,9 @@ export const section = "px-[max(7vw,1.875rem)] max-sm:px-6.25"
 export const sectionTitle = "leading-[1.01] tracking-[-0.075em]"
 export const mono = "font-mono text-xs tracking-[0.06em]"
 
-const button =
-  "inline-flex min-h-12 cursor-pointer items-center justify-center gap-6 rounded-full border px-4.75 text-xs font-semibold tracking-[0.08em] whitespace-nowrap uppercase transition-colors duration-650 ease-site motion-reduce:transition-none"
-export const outlineButton = `${button} border-line bg-[#151515] text-paper hover:border-paper hover:bg-paper hover:text-[#151515] focus-visible:border-paper focus-visible:bg-paper focus-visible:text-[#151515]`
-export const solidButton = `${button} border-paper bg-paper text-[#151515] hover:border-line hover:bg-[#242323] hover:text-paper focus-visible:border-line focus-visible:bg-[#242323] focus-visible:text-paper aria-[current=page]:border-line aria-[current=page]:bg-[#242323] aria-[current=page]:text-paper`
+// Every site button is the 3D chrome pill. Wrap the label in <PillFace>.
+export const outlineButton = pill
+export const solidButton = pill
 
 export function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -124,7 +124,7 @@ export function SiteFooter() {
           to="/contact"
           className={`${outlineButton} min-h-15 px-9 text-sm max-sm:min-h-14 max-sm:px-7`}
         >
-          Let’s plan a night
+          <PillFace>Let’s plan a night</PillFace>
         </Link>
       </Reveal>
       <div className="relative flex min-h-14 items-center justify-between gap-5 max-sm:gap-2.5">
@@ -165,7 +165,7 @@ function NewsletterSignup() {
   return (
     <section
       aria-labelledby="newsletter-title"
-      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#0a0a0acc)] px-6 py-14 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:px-5 max-sm:py-10"
+      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#050505cc)] px-6 py-14 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:px-5 max-sm:py-10"
     >
       <p className={`${mono} mb-4 text-paper/70 uppercase`}>The Supper List</p>
       <h2
@@ -215,7 +215,7 @@ function NewsletterSignup() {
             disabled={state === "busy"}
             className={`${solidButton} min-h-14 px-8 text-sm`}
           >
-            {state === "busy" ? "Signing up…" : "Sign up"}
+            <PillFace>{state === "busy" ? "Signing up…" : "Sign up"}</PillFace>
           </button>
         </form>
       )}
