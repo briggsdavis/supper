@@ -123,17 +123,23 @@ export default function Home() {
           </div>
         </div>
         <div className="relative z-10 flex min-h-svh flex-col justify-end px-[max(6.1vw,1.25rem)] pt-24 pb-14 max-md:px-3 max-md:pt-28">
-          <NowPlayingCarousel className="mb-8 self-start max-md:mb-6" />
+          <NowPlayingCarousel className="mb-6 self-start max-md:mb-5" />
           <h1 id="hero-title">
             <span className="sr-only">Scenes &amp; Supper</span>
-            <img src="/wordmark.png" alt="" className="h-auto w-full max-w-[33.6rem]" />
+            <img
+              src="/wordmark.png"
+              alt=""
+              className="h-auto w-[min(35.2svh,20.8rem)] max-md:w-[min(27.2svh,15.2rem)]"
+            />
           </h1>
-          <p className="mt-5 max-w-md text-lg text-neutral-300">
+          <p className="mt-3 max-w-[min(35.2svh,20.8rem)] text-sm text-neutral-300">
             We screen a film and cook the food on screen. Every course lands with its scene.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <ButtonLink to="/dinners">See upcoming dinners</ButtonLink>
-            <ButtonLink to="/movies" variant="ghost">
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            <ButtonLink to="/dinners" className="min-h-10 px-5 text-[0.7rem]">
+              See upcoming dinners
+            </ButtonLink>
+            <ButtonLink to="/movies" variant="ghost" className="min-h-10 px-5 text-[0.7rem]">
               Browse movies
             </ButtonLink>
           </div>

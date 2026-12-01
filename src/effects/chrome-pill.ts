@@ -66,7 +66,7 @@ vec3 shade(vec3 pos, vec3 rd) {
   V.yz = roll * V.yz;
   vec3 col = prism(l * vec3(0.55, 0.9, 1.0) + vec3(uSeed * 0.37, uSeed * 0.21, 0.0), n, V, 0.05);
   // Darker than the disc so the label reads clearly on top.
-  return col * (0.55 + 0.2 * uHover);
+  return col * (0.4 + 0.16 * uHover);
 }
 
 void main() {
@@ -191,7 +191,7 @@ function createEngine() {
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(canvas, 0, sy, w, h, 0, 0, w, h)
       ctx.globalCompositeOperation = "source-atop"
-      ctx.filter = `blur(${Math.max(1.5, h * 0.045).toFixed(1)}px)`
+      ctx.filter = `blur(${Math.max(1.8, h * 0.054).toFixed(1)}px)`
       ctx.drawImage(canvas, 0, sy, w, h, 0, 0, w, h)
       ctx.filter = "none"
       ctx.globalCompositeOperation = "source-over"

@@ -61,7 +61,7 @@ export default function Event() {
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {event.menu.map((c, i) => (
               <li key={i} className="rounded-2xl border border-white/10 p-6">
-                <p className="font-display text-2xl text-paper">{c.dish}</p>
+                <p className="font-display text-2xl font-bold text-paper">{c.dish}</p>
                 <p className="mt-1 font-mono text-sm text-neutral-500">{c.course}</p>
               </li>
             ))}

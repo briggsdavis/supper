@@ -104,55 +104,115 @@ export function Brand({
 
 export function SiteFooter() {
   return (
-    <footer
-      data-route-root
-      className={`${section} relative isolate grid min-h-[40.625rem] grid-rows-[auto_1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-2 pb-7 text-paper max-sm:min-h-[36.875rem] max-sm:pt-2 max-sm:pb-5.5`}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-[max(7vw,1.875rem)] -z-1 h-[min(34rem,80%)] w-[min(28rem,40vw)] -translate-y-1/2 max-sm:top-[8%] max-sm:right-0 max-sm:h-[60vw] max-sm:w-[50vw] max-sm:translate-y-0 max-sm:opacity-50"
+    <>
+      <div data-route-root className={`${section} relative pt-12 pb-4 text-paper max-sm:pt-8`}>
+        <NewsletterSignup />
+      </div>
+      <footer
+        data-route-root
+        className={`${section} relative isolate grid min-h-[34rem] grid-rows-[1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-10 pb-7 text-paper max-sm:min-h-[32rem] max-sm:pt-8 max-sm:pb-5.5`}
       >
-        <ChromeCanvas create={createMetalMark} className="h-full w-full" />
-      </div>
-      <NewsletterSignup />
-      <Reveal className="relative py-20 max-sm:py-14">
-        <h2 className={`${sectionTitle} mb-6.5 text-5xl md:text-6xl lg:text-7xl`}>
-          Make tonight
-          <br /> a <em>little</em> more cinematic.
-        </h2>
-        <Link
-          to="/contact"
-          className={`${outlineButton} min-h-15 px-9 text-sm max-sm:min-h-14 max-sm:px-7`}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-[max(7vw,1.875rem)] -z-1 h-[min(34rem,80%)] w-[min(28rem,40vw)] -translate-y-1/2 max-sm:top-[8%] max-sm:right-0 max-sm:h-[60vw] max-sm:w-[50vw] max-sm:translate-y-0 max-sm:opacity-50"
         >
-          <PillFace>Let’s plan a night</PillFace>
-        </Link>
-      </Reveal>
-      <div className="relative flex min-h-14 items-center justify-between gap-5 max-sm:gap-2.5">
-        <Brand showMark={false} wordmarkClassName="h-6 max-sm:h-4.5" />
-        <div className="flex items-center gap-6 max-sm:gap-3">
-          <Link to="/refund-policy" className={`${mono} text-muted hover:text-paper`}>
-            Refund policy
-          </Link>
-          <a
-            href="https://www.instagram.com/scenesandsupper?lqvp=dXl2aWFiOXpnOGk1"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Scenes & Supper on Instagram"
-            className="text-muted transition-colors hover:text-paper"
-          >
-            <InstagramLogo size={24} aria-hidden="true" />
-          </a>
-          <a
-            href="https://socialsatisfaction.agency"
-            target="_blank"
-            rel="noreferrer"
-            className={`${mono} text-right text-muted hover:text-paper`}
-          >
-            Made by Social Satisfaction
-          </a>
+          <ChromeCanvas create={createMetalMark} className="h-full w-full" />
         </div>
-      </div>
-    </footer>
+        <Reveal className="relative py-16 max-sm:py-12">
+          <h2 className={`${sectionTitle} mb-6.5 text-5xl md:text-6xl lg:text-7xl`}>
+            Make tonight
+            <br /> a <em>little</em> more cinematic.
+          </h2>
+          <Link
+            to="/contact"
+            className={`${outlineButton} min-h-15 px-9 text-sm max-sm:min-h-14 max-sm:px-7`}
+          >
+            <PillFace>Let’s plan a night</PillFace>
+          </Link>
+        </Reveal>
+        <div className="relative grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-5 max-lg:grid-cols-1 max-lg:justify-items-center max-lg:gap-4">
+          <Brand showMark={false} wordmarkClassName="h-6 max-sm:h-4.5" />
+          <FooterEmail />
+          <div className="flex items-center gap-6 justify-self-end max-lg:justify-self-center max-sm:flex-wrap max-sm:justify-center max-sm:gap-3">
+            <Link to="/refund-policy" className={`${mono} text-muted hover:text-paper`}>
+              Refund policy
+            </Link>
+            <a
+              href="https://www.instagram.com/scenesandsupper?lqvp=dXl2aWFiOXpnOGk1"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Scenes & Supper on Instagram"
+              className="text-muted transition-colors hover:text-paper"
+            >
+              <InstagramLogo size={24} aria-hidden="true" />
+            </a>
+            <a
+              href="https://socialsatisfaction.agency"
+              target="_blank"
+              rel="noreferrer"
+              className={`${mono} text-right text-muted hover:text-paper`}
+            >
+              Made by Social Satisfaction
+            </a>
+          </div>
+        </div>
+      </footer>
+    </>
+  )
+}
+
+// Compact signup in the footer's bottom row.
+function FooterEmail() {
+  const subscribe = useMutation(api.promotions.newsletter)
+  const [email, setEmail] = useState("")
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle")
+  const [error, setError] = useState<string | null>(null)
+
+  if (state === "done")
+    return (
+      <p role="status" className={`${mono} text-paper`}>
+        You're on the list.
+      </p>
+    )
+  return (
+    <form
+      className="flex items-center gap-2"
+      aria-label="Email updates"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        setState("busy")
+        setError(null)
+        try {
+          await subscribe({ email })
+          setState("done")
+        } catch (err) {
+          setError(errorText(err))
+          setState("idle")
+        }
+      }}
+    >
+      <label htmlFor="footer-email" className="sr-only">
+        Email address
+      </label>
+      <input
+        id="footer-email"
+        type="email"
+        required
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        placeholder={error ?? "Email for updates"}
+        aria-invalid={error ? true : undefined}
+        className="min-h-10 w-60 rounded-full border border-line bg-[#111] px-4 text-sm text-paper outline-none placeholder:text-neutral-500 focus:border-paper aria-invalid:border-red-400/60 max-sm:w-48"
+      />
+      <button
+        type="submit"
+        disabled={state === "busy"}
+        className={`${pill} min-h-10 px-5 text-[0.7rem]`}
+      >
+        <PillFace>Join</PillFace>
+      </button>
+    </form>
   )
 }
 

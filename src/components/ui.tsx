@@ -125,11 +125,13 @@ export function Poster({
   url,
   name,
   className,
+  imgClassName,
   style,
 }: {
   url: string | null | undefined
   name: string
   className?: string
+  imgClassName?: string
   style?: CSSProperties
 }) {
   return (
@@ -142,7 +144,7 @@ export function Poster({
       data-poster
     >
       {url ? (
-        <img src={url} alt={name} className="h-full w-full object-cover" />
+        <img src={url} alt={name} className={cx("h-full w-full object-cover", imgClassName)} />
       ) : (
         <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_top,#26232a,#0c0b0d)] p-4 text-center font-display text-2xl text-paper/80 uppercase">
           {name}

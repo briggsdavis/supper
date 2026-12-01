@@ -120,7 +120,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
       >
         Now Playing
       </h2>
-      <div className="relative aspect-4/5 h-[min(36svh,21rem)] perspective-[80rem] max-md:h-[min(32svh,18rem)]">
+      <div className="relative aspect-4/5 h-[min(44svh,26rem)] perspective-[80rem] max-md:h-[min(34svh,19rem)]">
         {films.map((film, index) => {
           const slot = slotOf((index - active + count) % count, count)
           const center = slot === "center"
@@ -203,7 +203,15 @@ function MealImage({ meal, shown }: { meal: Meal; shown: boolean }) {
 
 // Indexed list with one large image over its centre. The block pins while you scroll and steps
 // through the dishes; hovering a row also selects it. The active row lights up, the rest mute.
-function MealIndex({ meals, heading }: { meals: Meal[]; heading: ReactNode }) {
+function MealIndex({
+  meals,
+  heading,
+  action,
+}: {
+  meals: Meal[]
+  heading: ReactNode
+  action: ReactNode
+}) {
   const [active, setActive] = useState(0)
   const track = useRef<HTMLDivElement>(null)
   const current = meals[active] ?? meals[0]
@@ -240,7 +248,7 @@ function MealIndex({ meals, heading }: { meals: Meal[]; heading: ReactNode }) {
         <div className="relative grid w-full items-center max-md:gap-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-10 mx-auto w-[min(42vw,46rem,calc((100svh-22rem)*16/9))] max-md:w-full md:col-start-1 md:row-start-1"
+            className="pointer-events-none relative z-10 mx-auto w-[min(42vw,46rem,calc((100svh-27rem)*16/9))] max-md:w-full md:col-start-1 md:row-start-1"
           >
             <div className="relative aspect-video overflow-hidden rounded-media bg-[#1a1818]">
               {meals.map((meal, index) => (
@@ -248,7 +256,7 @@ function MealIndex({ meals, heading }: { meals: Meal[]; heading: ReactNode }) {
               ))}
             </div>
             <div className="pt-4 text-center [text-shadow:0_2px_1rem_#000]">
-              <p className="font-serif text-3xl leading-[1.05] text-paper md:text-4xl">
+              <p className="font-sans text-3xl leading-[1.05] font-bold tracking-tight text-paper md:text-4xl">
                 {current.name}
               </p>
               {(current.title || current.course) && (
@@ -296,6 +304,7 @@ function MealIndex({ meals, heading }: { meals: Meal[]; heading: ReactNode }) {
             })}
           </ol>
         </div>
+        {action}
       </div>
     </div>
   )
@@ -314,7 +323,7 @@ export default function HomeSections() {
       >
         <Reveal className="mb-13.75 max-sm:mb-9">
           <h2 id="playing-title" className={`${sectionTitle} text-4xl md:text-5xl lg:text-6xl`}>
-            Now <em>playing.</em>
+            <span className="font-black">NOW</span> <em>PLAYING.</em>
           </h2>
         </Reveal>
         <FilmGallery />
@@ -339,25 +348,34 @@ export default function HomeSections() {
             heading={
               <h2
                 id="menu-title"
-                className={`${sectionTitle} mb-6 text-center text-4xl md:text-5xl lg:text-6xl`}
+                className={`${sectionTitle} mb-6 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
               >
                 Scenes you can <em>taste.</em>
               </h2>
             }
+            action={
+              <div className="relative z-20 mt-5 flex justify-center">
+                <Link to="/contact" className={outlineButton}>
+                  <PillFace>Make it a movie night</PillFace>
+                </Link>
+              </div>
+            }
           />
         ) : (
-          <h2
-            id="menu-title"
-            className={`${sectionTitle} pt-20 text-center text-4xl md:text-5xl lg:text-6xl`}
-          >
-            Scenes you can <em>taste.</em>
-          </h2>
+          <>
+            <h2
+              id="menu-title"
+              className={`${sectionTitle} pt-20 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
+            >
+              Scenes you can <em>taste.</em>
+            </h2>
+            <div className="mt-8.5 flex justify-center">
+              <Link to="/contact" className={outlineButton}>
+                <PillFace>Make it a movie night</PillFace>
+              </Link>
+            </div>
+          </>
         )}
-        <div className="mt-8.5 flex justify-center">
-          <Link to="/contact" className={outlineButton}>
-            <PillFace>Make it a movie night</PillFace>
-          </Link>
-        </div>
       </section>
     </div>
   )

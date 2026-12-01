@@ -341,3 +341,75 @@ html.supper-intro .supper-site {
   background: #151515;
   border: 1px solid var(--color-line);
 }
+
+/* Click splash (chrome-splash.tsx). */
+.supper-splash {
+  position: fixed;
+  z-index: 100;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.supper-splash-ring,
+.supper-splash-drop {
+  position: absolute;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from var(--spin, 0deg),
+    #f4efe6,
+    #2f6bff,
+    #0b0f1a,
+    #ff8a2a,
+    #fff7e8,
+    #3fa0ff,
+    #f4efe6
+  );
+  box-shadow: 0 0 0.8rem rgb(140 180 255 / 0.55);
+}
+
+.supper-splash-ring {
+  left: -1.75rem;
+  top: -1.75rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  mask: radial-gradient(circle, transparent 50%, #000 54%, #000 68%, transparent 72%);
+  animation: supper-splash-ring 620ms var(--ease-site) both;
+}
+
+.supper-splash-drop {
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  animation: supper-splash-drop 640ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes supper-splash-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.2) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25) rotate(90deg);
+  }
+}
+
+@keyframes supper-splash-drop {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  70% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 0.5rem)) scale(0.3);
+  }
+}

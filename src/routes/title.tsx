@@ -96,7 +96,7 @@ function TitleRecipes({
                           />
                         )}
                         <div className="p-5">
-                          <h3 className="font-display text-2xl text-paper">{r.name}</h3>
+                          <h3 className="font-display text-2xl font-bold text-paper">{r.name}</h3>
                           <p className="mt-1 text-sm text-neutral-400">{r.summary}</p>
                         </div>
                       </>

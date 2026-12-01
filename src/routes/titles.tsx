@@ -12,7 +12,7 @@ export default function Titles() {
 
   return (
     <Page wide className="max-sm:px-4">
-      <Heading className="text-center">Eat the movie</Heading>
+      <Heading className="text-center font-black tracking-tight uppercase">Eat the movie</Heading>
       <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Find a movie or show and cook what's on screen.
       </p>
@@ -47,7 +47,7 @@ export default function Titles() {
                       url={t.posterUrl}
                       name={t.name}
                       style={posterStyle}
-                      className="motion-safe:transition motion-safe:group-hover:-translate-y-1"
+                      imgClassName="transition-transform duration-700 ease-site group-hover:scale-110 group-focus-visible:scale-110 motion-reduce:transition-none"
                     />
                     <p className="mt-3 font-display text-lg text-paper uppercase">{t.name}</p>
                     <p className="font-mono text-xs text-neutral-500">

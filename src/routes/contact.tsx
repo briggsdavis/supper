@@ -27,7 +27,7 @@ export default function Contact() {
           className="relative w-[142%] max-w-[57.6rem] justify-self-center max-md:absolute max-md:top-1/2 max-md:-left-[34vw] max-md:-z-1 max-md:w-[min(132vw,50.4rem)] max-md:-translate-y-1/2 max-md:opacity-30"
         />
         <div className="mx-auto w-full max-w-[36.875rem]">
-          <h1 className="mb-5 text-4xl leading-none tracking-[-0.06em] motion-safe:animate-enter md:text-5xl">
+          <h1 className="mb-5 text-4xl leading-none font-black tracking-tight uppercase motion-safe:animate-enter md:text-5xl">
             Contact
           </h1>
           <p className="mb-7 text-sm leading-[1.7] text-muted motion-safe:animate-enter motion-safe:[animation-delay:120ms]">

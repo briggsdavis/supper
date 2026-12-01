@@ -128,7 +128,7 @@ export default function Recipes() {
           <Empty>{search || course || movie ? "No recipes match that." : "No recipes yet."}</Empty>
         ) : (
           <div
-            key={view}
+            key={`${view}|${course}|${movie}`}
             className={`motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] ${
               view === "list"
                 ? "divide-y divide-white/10 border-y border-white/10"
@@ -162,7 +162,7 @@ export default function Recipes() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h2 className="truncate font-display text-xl font-black tracking-tight text-paper uppercase">
+                          <h2 className="truncate font-display text-xl font-bold tracking-tight text-paper uppercase">
                             {r.name}
                           </h2>
                           <p className="mt-0.5 line-clamp-1 text-sm text-neutral-400">
@@ -190,7 +190,7 @@ export default function Recipes() {
                         <p className="mt-3 font-mono text-xs text-neutral-500">
                           {[r.course, r.title?.name.toUpperCase()].filter(Boolean).join(" · ")}
                         </p>
-                        <h2 className="mt-1 font-display text-2xl font-black tracking-tight text-paper uppercase">
+                        <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-paper uppercase">
                           {r.name}
                         </h2>
                         <p className="mt-1 line-clamp-2 text-sm text-neutral-400">{r.summary}</p>
