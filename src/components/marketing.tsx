@@ -131,7 +131,16 @@ export function SiteFooter() {
           </Link>
         </Reveal>
         <div className="relative grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-5 max-lg:grid-cols-1 max-lg:justify-items-center max-lg:gap-4">
-          <Brand showMark={false} wordmarkClassName="h-6 max-sm:h-4.5" />
+          <Link to="/" aria-label="Scenes & Supper home" className="inline-flex w-max">
+            <img
+              src="/wordmark-logo.svg"
+              alt=""
+              width={1093}
+              height={230}
+              loading="lazy"
+              className="h-8 w-auto max-sm:h-6"
+            />
+          </Link>
           <FooterEmail />
           <div className="flex items-center gap-6 justify-self-end max-lg:justify-self-center max-sm:flex-wrap max-sm:justify-center max-sm:gap-3">
             <Link to="/refund-policy" className={`${mono} text-muted hover:text-paper`}>

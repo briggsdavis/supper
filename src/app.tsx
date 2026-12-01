@@ -1,10 +1,10 @@
 import { useQuery_experimental } from "convex/react"
-import { useLayoutEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
 import ChromeCursor from "./components/chrome-cursor.tsx"
-import { Brand, SiteFooter } from "./components/marketing.tsx"
+import { SiteFooter } from "./components/marketing.tsx"
 import { pill, PillFace, RollText } from "./components/pill.tsx"
 import { AnnouncementBar, SitePopup } from "./components/site-promotions.tsx"
 import { routeEntered } from "./route-motion.ts"
@@ -18,6 +18,42 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: s
     <NavLink to={to} end={end} className={navLink}>
       <RollText>{children}</RollText>
     </NavLink>
+  )
+}
+
+const brandLayer =
+  "col-start-1 row-start-1 w-auto transition-[opacity,filter,scale] duration-600 ease-site motion-reduce:transition-none"
+
+// The icon at the top of the page; once you scroll, it blurs out and the full wordmark blurs in.
+function NavBrand() {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24)
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    return () => window.removeEventListener("scroll", update)
+  }, [])
+
+  return (
+    <Link
+      to="/"
+      aria-label="Scenes & Supper"
+      className="grid h-[3.45rem] w-max items-center max-md:h-[2.875rem]"
+    >
+      <img
+        src="/mark.png"
+        alt=""
+        className={`${brandLayer} h-[2.5875rem] max-md:h-[1.84rem] ${scrolled ? "scale-90 opacity-0 blur-sm" : "scale-100 opacity-100 blur-none"}`}
+      />
+      <img
+        src="/wordmark-logo.svg"
+        alt=""
+        width={1093}
+        height={230}
+        className={`${brandLayer} h-[1.9rem] max-md:h-[1.35rem] ${scrolled ? "scale-100 opacity-100 blur-none" : "pointer-events-none scale-95 opacity-0 blur-sm"}`}
+      />
+    </Link>
   )
 }
 
@@ -45,11 +81,7 @@ export default function App() {
             <AnnouncementBar bar={promotions.announcement} onHeightChange={setBarHeight} />
           )}
           <header className="grid min-h-[6.18rem] grid-cols-[1fr_auto_1fr] items-center gap-3 px-[max(6.1vw,1.25rem)] font-sans text-paper [text-shadow:0_1px_0.75rem_#0009] *:pointer-events-auto max-md:grid-cols-[1fr_auto] max-md:gap-1.25 max-md:px-3 max-md:pt-2">
-            <Brand
-              showWordmark={false}
-              className="h-[3.45rem] max-md:h-[2.875rem]"
-              discClassName="h-[2.5875rem] max-md:h-[1.84rem]"
-            />
+            <NavBrand />
             <nav
               className="flex items-center gap-9 max-md:col-span-full max-md:row-start-2 max-md:gap-6 max-md:justify-self-center"
               aria-label="Main navigation"
