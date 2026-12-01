@@ -123,7 +123,7 @@ export default function Home() {
           </div>
         </div>
         <div className="relative z-10 flex min-h-svh flex-col justify-end px-[max(6.1vw,1.25rem)] pt-24 pb-14 max-md:px-3 max-md:pt-28">
-          <NowPlayingCarousel className="mb-8 self-center max-md:mb-6" />
+          <NowPlayingCarousel className="mb-8 self-start max-md:mb-6" />
           <h1 id="hero-title">
             <span className="sr-only">Scenes &amp; Supper</span>
             <img src="/wordmark.png" alt="" className="h-auto w-full max-w-[33.6rem]" />

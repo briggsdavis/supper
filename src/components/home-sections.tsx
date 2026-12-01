@@ -39,7 +39,7 @@ function FilmGallery() {
     )
 
   return (
-    <div className="grid grid-cols-4 gap-5.5 max-md:grid-cols-2 max-md:gap-4">
+    <div className="grid grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">
       {films?.map((film) => (
         <Reveal
           key={film._id}
@@ -52,7 +52,7 @@ function FilmGallery() {
             className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
           >
             {(posterStyle) => (
-              <div className="relative aspect-4/5 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]">
+              <div className="relative aspect-9/16 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]">
                 {film.posterUrl && (
                   <img
                     src={film.posterUrl}
@@ -108,7 +108,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
     <section
       aria-labelledby="hero-playing-title"
       aria-roledescription="carousel"
-      className={`flex flex-col items-center ${className}`}
+      className={`flex flex-col items-start max-md:pl-[calc(min(32svh,18rem)*0.14)] ${className}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -145,7 +145,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
           )
         })}
       </div>
-      <div aria-live="polite" className="mt-4 text-center [text-shadow:0_1px_0.75rem_#000]">
+      <div aria-live="polite" className="mt-4 text-left [text-shadow:0_1px_0.75rem_#000]">
         <p key={current._id} className="animate-enter text-xl leading-tight text-paper uppercase">
           {current.name}
         </p>

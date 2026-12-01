@@ -106,7 +106,7 @@ export function SiteFooter() {
   return (
     <footer
       data-route-root
-      className={`${section} relative isolate grid min-h-[40.625rem] grid-rows-[auto_1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-16 pb-7 text-paper max-sm:min-h-[36.875rem] max-sm:pt-20 max-sm:pb-5.5`}
+      className={`${section} relative isolate grid min-h-[40.625rem] grid-rows-[auto_1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-2 pb-7 text-paper max-sm:min-h-[36.875rem] max-sm:pt-2 max-sm:pb-5.5`}
     >
       <div
         aria-hidden="true"

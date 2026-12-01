@@ -49,7 +49,7 @@ export default function Events() {
               : "No dinners on the calendar yet. Check back soon."}
           </Empty>
         ) : (
-          <div className="grid gap-x-12 gap-y-12 lg:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 max-sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4">
             {shown.map((e) => (
               <EventCard key={e._id} event={e} />
             ))}

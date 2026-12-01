@@ -28,7 +28,7 @@ float stadium(vec2 p, vec2 b) {
 // Slow drift so the pill and its reflections are never quite still, plus a small lean
 // toward the pointer.
 vec3 space(vec3 p) {
-  float t = uTime + uSeed;
+  float t = uTime + uSeed * 7.3;
   vec2 lean = clamp(uLight, -1.0, 1.0);
   p.yz = rot(0.09 * sin(t * 0.37) + lean.y * 0.1 + 0.12) * p.yz;
   p.xz = rot((0.05 * sin(t * 0.29 + 1.3) - lean.x * 0.06) / max(uHalf.x, 1.0)) * p.xz;
@@ -56,7 +56,17 @@ vec3 shade(vec3 pos, vec3 rd) {
   vec2 off = l.xy - vec2(clamp(l.x, -run, run), 0.0);
   vec3 radial = vec3(off / (length(off) + 1e-3), 0.0);
   n = normalize(n + 0.18 * edge * radial + 0.04 * vec3(sin(l.x * 2.1 + uTime * 0.2), sin(l.y * 3.0), 0.0));
-  return prism(l * vec3(0.55, 0.9, 1.0), n, -rd, 0.05) * (1.0 + 0.35 * uHover);
+  // Each button sees the environment from its own angle, so neighbours never reflect alike.
+  vec3 V = -rd;
+  mat2 spin = rot(uSeed * 2.39996);
+  mat2 roll = rot(0.35 * sin(uSeed * 1.7));
+  n.xy = spin * n.xy;
+  V.xy = spin * V.xy;
+  n.yz = roll * n.yz;
+  V.yz = roll * V.yz;
+  vec3 col = prism(l * vec3(0.55, 0.9, 1.0) + vec3(uSeed * 0.37, uSeed * 0.21, 0.0), n, V, 0.05);
+  // Darker than the disc so the label reads clearly on top.
+  return col * (0.55 + 0.2 * uHover);
 }
 
 void main() {
@@ -112,6 +122,7 @@ type Item = {
 
 const pointer = { x: 0, y: 0, moved: false }
 const items = new Set<Item>()
+let nextSeed = Math.floor(Math.random() * 8)
 let engine: ReturnType<typeof createEngine> | null | undefined
 let raf = 0
 let last = 0
@@ -174,8 +185,16 @@ function createEngine() {
       gl.uniform1f(U.time, time)
       gl.uniform2f(U.light, item.light.x, item.light.y)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      item.ctx.clearRect(0, 0, w, h)
-      item.ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h)
+      // Sharp pill first, then a blurred copy over it: soft reflections, crisp outline.
+      const ctx = item.ctx
+      const sy = canvas.height - h
+      ctx.clearRect(0, 0, w, h)
+      ctx.drawImage(canvas, 0, sy, w, h, 0, 0, w, h)
+      ctx.globalCompositeOperation = "source-atop"
+      ctx.filter = `blur(${Math.max(1.5, h * 0.045).toFixed(1)}px)`
+      ctx.drawImage(canvas, 0, sy, w, h, 0, 0, w, h)
+      ctx.filter = "none"
+      ctx.globalCompositeOperation = "source-over"
     },
   }
 }
@@ -244,7 +263,8 @@ export function mountPill(canvas: HTMLCanvasElement) {
     canvas,
     ctx,
     host,
-    seed: Math.random() * 100,
+    // Consecutive buttons get well-separated seeds (golden-angle spin in the shader).
+    seed: nextSeed++ + 0.5,
     visible: false,
     hover: 0,
     light: { x: 0, y: 0 },

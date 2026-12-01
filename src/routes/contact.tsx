@@ -24,7 +24,7 @@ export default function Contact() {
       <div className="relative mx-auto grid min-h-[calc(100svh-6.18rem)] max-w-7xl items-center gap-8 px-[max(5vw,1.5rem)] pt-8 pb-14 max-md:min-h-[calc(100svh-6rem)] md:grid-cols-[1.15fr_1fr] lg:gap-14">
         <ChromeDisc
           followPointer
-          className="relative w-[118%] max-w-[48rem] justify-self-center max-md:absolute max-md:top-1/2 max-md:-left-[26vw] max-md:-z-1 max-md:w-[min(110vw,42rem)] max-md:-translate-y-1/2 max-md:opacity-30"
+          className="relative w-[142%] max-w-[57.6rem] justify-self-center max-md:absolute max-md:top-1/2 max-md:-left-[34vw] max-md:-z-1 max-md:w-[min(132vw,50.4rem)] max-md:-translate-y-1/2 max-md:opacity-30"
         />
         <div className="mx-auto w-full max-w-[36.875rem]">
           <h1 className="mb-5 text-4xl leading-none tracking-[-0.06em] motion-safe:animate-enter md:text-5xl">

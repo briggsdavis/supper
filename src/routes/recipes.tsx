@@ -128,11 +128,12 @@ export default function Recipes() {
           <Empty>{search || course || movie ? "No recipes match that." : "No recipes yet."}</Empty>
         ) : (
           <div
-            className={
+            key={view}
+            className={`motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] ${
               view === "list"
                 ? "divide-y divide-white/10 border-y border-white/10"
                 : "grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"
-            }
+            }`}
           >
             {shown.map((r) => {
               const yt = youtubeId(r.videoUrl)

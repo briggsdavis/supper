@@ -84,7 +84,10 @@ export default function Faq() {
       className={`${section} mx-auto w-full max-w-4xl py-24 text-paper max-sm:py-16`}
     >
       <Reveal>
-        <h2 id="faq-title" className={`${sectionTitle} mb-8 text-center text-4xl md:text-5xl`}>
+        <h2
+          id="faq-title"
+          className={`${sectionTitle} mb-8 text-center text-4xl uppercase md:text-5xl`}
+        >
           Questions, <em>answered.</em>
         </h2>
       </Reveal>
