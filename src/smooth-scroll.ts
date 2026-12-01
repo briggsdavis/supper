@@ -5,12 +5,14 @@ import { useLocation } from "react-router"
 
 let lenis: Lenis | null = null
 
-// Site-wide smooth scrolling (wheel and trackpad). Skipped when the visitor prefers reduced motion.
+// Site-wide smooth scrolling (wheel and trackpad). Off in the admin, and when the visitor
+// prefers reduced motion.
 export function useSmoothScroll() {
-  const { key } = useLocation()
+  const { key, pathname } = useLocation()
+  const admin = /^\/admin(?:\/|$)/.test(pathname)
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    if (admin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     lenis = new Lenis({
       autoRaf: true,
       // A longer, eased glide so the smoothing is felt on trackpads too, not just mouse wheels.
@@ -29,7 +31,7 @@ export function useSmoothScroll() {
       lenis?.destroy()
       lenis = null
     }
-  }, [])
+  }, [admin])
 
   // Route changes jump the scroll position; drop any glide still in flight.
   useEffect(() => {
