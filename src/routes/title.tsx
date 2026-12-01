@@ -7,11 +7,13 @@ import MovieMosaic from "../components/movie-mosaic.tsx"
 import Suggestions from "../components/suggestions.tsx"
 import { Empty, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { youtubeId } from "../lib.ts"
+import { usePageMeta } from "../seo.ts"
 
 export default function Title() {
   const { slug = "" } = useParams()
   const { preview, imageStyle, headingRef } = useDetailImage("movies", slug)
   const title = useQuery(api.titles.get, { slug })
+  usePageMeta(title?.name, title?.experience ?? title?.synopsis)
 
   if (title === null) return <NotFound what="title" />
   const movie = title

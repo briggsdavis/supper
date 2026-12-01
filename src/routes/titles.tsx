@@ -4,11 +4,16 @@ import { api } from "../../convex/_generated/api"
 import { DetailLink } from "../components/detail-link.tsx"
 import Suggestions from "../components/suggestions.tsx"
 import { Empty, Heading, Input, Loading, Page, Poster } from "../components/ui.tsx"
+import { usePageMeta } from "../seo.ts"
 
 export default function Titles() {
   const [params, setParams] = useSearchParams()
   const search = params.get("q") ?? ""
   const titles = useQuery(api.titles.list, { search })
+  usePageMeta(
+    "Eat the movie",
+    "Find a movie or show and cook the food you see on screen. Recipes from every Scenes & Supper dinner.",
+  )
 
   return (
     <Page wide className="max-sm:px-4">

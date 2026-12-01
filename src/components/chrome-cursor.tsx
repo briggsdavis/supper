@@ -41,6 +41,7 @@ export default function ChromeCursor() {
         dot.style.opacity = "1"
       }
       hot = !!(event.target as Element | null)?.closest?.(INTERACTIVE)
+      wake()
     }
     const onLeave = () => {
       shown = false
@@ -48,8 +49,12 @@ export default function ChromeCursor() {
       tail.style.opacity = "0"
     }
 
+    // The loop only runs while the dot is catching up; it sleeps once everything has settled.
+    const wake = () => {
+      if (!raf) raf = requestAnimationFrame(frame)
+    }
     const frame = () => {
-      raf = requestAnimationFrame(frame)
+      raf = 0
       if (!shown) return
       const calm = still.matches
       const px = pos.x
@@ -73,12 +78,18 @@ export default function ChromeCursor() {
       tail.style.opacity = length > 4 ? Math.min(0.8, (length - 4) / 60).toFixed(3) : "0"
       tail.style.width = `${length.toFixed(1)}px`
       tail.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) rotate(${Math.atan2(-dy, -dx)}rad)`
+
+      const settled =
+        Math.abs(target.x - pos.x) < 0.1 &&
+        Math.abs(target.y - pos.y) < 0.1 &&
+        length < 0.5 &&
+        Math.abs((hot ? 1.7 : 1) - grow) < 0.005
+      if (!settled) raf = requestAnimationFrame(frame)
     }
 
     window.addEventListener("pointermove", onMove, { passive: true })
     document.addEventListener("pointerleave", onLeave)
     window.addEventListener("blur", onLeave)
-    raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener("pointermove", onMove)

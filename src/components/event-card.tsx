@@ -25,6 +25,8 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
               <img
                 src={poster}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 style={imageStyle}
                 className="absolute inset-0 h-full w-full rounded-media object-cover"
               />

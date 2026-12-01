@@ -4,9 +4,14 @@ import { api } from "../../convex/_generated/api"
 import EventCard from "../components/event-card.tsx"
 import { Empty, Heading, Loading, Page } from "../components/ui.tsx"
 import { TODAY } from "../lib.ts"
+import { usePageMeta } from "../seo.ts"
 
 export default function Events() {
   const events = useQuery(api.events.upcoming, { after: TODAY })
+  usePageMeta(
+    "Dinners",
+    "Upcoming Scenes & Supper dinners: a film on screen and every course served with its scene. Book your seats.",
+  )
   const [params, setParams] = useSearchParams()
   const category = params.get("category") ?? ""
 

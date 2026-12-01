@@ -1,9 +1,10 @@
 import { Plus } from "@phosphor-icons/react"
 import { useId, useState, type ReactNode } from "react"
 import { Link } from "react-router"
+import { jsonLd } from "../seo.ts"
 import { Reveal, section, sectionTitle } from "./marketing.tsx"
 
-const FAQS: { q: string; a: ReactNode }[] = [
+const FAQS: { q: string; a: ReactNode; text?: string }[] = [
   {
     q: "How does a dinner work?",
     a: "We screen a film and cook the food you see on screen. Each course is served at the moment its scene plays, so you eat along with the story from the opening credits to the last bite.",
@@ -18,6 +19,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Can I get a refund?",
+    text: "Tickets are final, but if we cancel or move a dinner you're covered. Read the full refund policy.",
     a: (
       <>
         Tickets are final, but if we cancel or move a dinner you're covered. Read the full{" "}
@@ -30,6 +32,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Can I book a private screening?",
+    text: "Yes. Birthdays, team nights and date nights all work. Tell us the film and the crowd on the contact page and we'll plan the menu with you.",
     a: (
       <>
         Yes. Birthdays, team nights and date nights all work. Tell us the film and the crowd on the{" "}
@@ -91,6 +94,21 @@ export default function Faq() {
           Questions, <em>answered.</em>
         </h2>
       </Reveal>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLd({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQS.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.text ?? (typeof item.a === "string" ? item.a : ""),
+            },
+          })),
+        })}
+      />
       <ul className="border-t border-line">
         {FAQS.map((item) => (
           <Item key={item.q} {...item} />

@@ -7,6 +7,7 @@ import HomeSections, { HomeIntro, NowPlayingCarousel } from "../components/home-
 import { ButtonLink, Page } from "../components/ui.tsx"
 import { createChromeCutlery } from "../effects/chrome-cutlery.ts"
 import { createIntroChrome } from "../effects/intro-chrome.ts"
+import { usePageMeta } from "../seo.ts"
 
 const morph = { value: 0 }
 const createHeroCutlery = (canvas: HTMLCanvasElement) =>
@@ -84,6 +85,7 @@ function IntroChrome() {
 }
 
 export default function Home() {
+  usePageMeta("")
   const heroRef = useRef<HTMLElement>(null)
 
   useEffect(() => {

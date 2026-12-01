@@ -1,5 +1,6 @@
 import { Link } from "react-router"
 import { Page } from "../components/ui.tsx"
+import { usePageMeta } from "../seo.ts"
 
 const EMAIL = "hello@scenesandsupper.com"
 
@@ -42,6 +43,10 @@ const ul =
   "mt-3 list-disc space-y-1.5 pl-5 text-sm leading-[1.7] text-neutral-400 marker:text-muted"
 
 export default function RefundPolicy() {
+  usePageMeta(
+    "Refund policy",
+    "When Scenes & Supper tickets can be refunded, what happens if a dinner is canceled or moved, and how refunds are paid.",
+  )
   return (
     <Page className="max-w-3xl py-16">
       <p className="font-mono text-xs tracking-[0.06em] text-muted uppercase">

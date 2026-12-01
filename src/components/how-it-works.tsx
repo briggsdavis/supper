@@ -42,7 +42,10 @@ export default function HowItWorks() {
       const rect = element.getBoundingClientRect()
       const travel = rect.height - window.innerHeight
       if (travel <= 0) return
-      setProgress(Math.min(1, Math.max(0, -rect.top / travel)))
+      // Quantised so React skips renders (and the blur filters skip repaints) when nothing
+      // visible would change, including the whole time the section is off screen.
+      const p = Math.min(1, Math.max(0, -rect.top / travel))
+      setProgress(Math.round(p * 300) / 300)
     }
     const request = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -67,7 +70,7 @@ export default function HowItWorks() {
         <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-24 pb-10">
           <h2
             id="how-title"
-            className={`${section} ${sectionTitle} mb-10 text-center text-4xl max-md:mb-6 md:text-5xl lg:text-6xl`}
+            className={`${section} ${sectionTitle} mb-10 text-center text-4xl uppercase max-md:mb-6 md:text-5xl lg:text-6xl`}
           >
             How it <em>works.</em>
           </h2>
@@ -85,9 +88,10 @@ export default function HowItWorks() {
                     aria-current={index === active ? "step" : undefined}
                     className="w-(--step) shrink-0 px-[3vw] first:ml-[calc(50vw-var(--step)/2)]"
                     style={{
-                      opacity: 1 - distance * 0.75,
-                      filter: `blur(${(distance * 10).toFixed(2)}px)`,
-                      transform: `scale(${1 - distance * 0.08})`,
+                      opacity: +(1 - distance * 0.75).toFixed(2),
+                      // Whole-step blur values: far fewer distinct repaints, same look.
+                      filter: distance < 0.05 ? "none" : `blur(${(distance * 10).toFixed(1)}px)`,
+                      transform: `scale(${(1 - distance * 0.08).toFixed(3)})`,
                     }}
                   >
                     <div className="aspect-4/3 max-h-[42svh] overflow-hidden rounded-media bg-[#1a1818]">

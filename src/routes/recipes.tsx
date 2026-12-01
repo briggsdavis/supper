@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api"
 import { DetailLink } from "../components/detail-link.tsx"
 import { Empty, Heading, Input, Loading, Page, Select } from "../components/ui.tsx"
 import { youtubeId } from "../lib.ts"
+import { usePageMeta } from "../seo.ts"
 
 const COURSES = ["To start", "Main", "Dessert", "Drink"]
 
@@ -15,6 +16,10 @@ export default function Recipes() {
   const movie = params.get("movie") ?? ""
   const view = params.get("view") === "list" ? "list" : "gallery"
   const recipes = useQuery(api.recipes.list)
+  usePageMeta(
+    "Recipes",
+    "Every dish from every Scenes & Supper dinner, with ingredients and steps. Search by movie and cook it at home.",
+  )
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -157,6 +162,7 @@ export default function Recipes() {
                               alt=""
                               style={imageStyle}
                               loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover opacity-90 transition group-hover:opacity-100"
                             />
                           )}
@@ -183,6 +189,7 @@ export default function Recipes() {
                               alt=""
                               style={imageStyle}
                               loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover opacity-90 transition group-hover:opacity-100 motion-safe:group-hover:scale-[1.03]"
                             />
                           )}

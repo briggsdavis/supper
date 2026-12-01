@@ -5,8 +5,10 @@ import { Navigate, useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { Alert, Button, Field, Heading, Input, Loading, Page } from "../components/ui.tsx"
 import { NEXT_KEY } from "../lib.ts"
+import { usePageMeta } from "../seo.ts"
 
 export default function SignIn() {
+  usePageMeta("Sign in")
   const { isAuthenticated, isLoading } = useConvexAuth()
   const [params] = useSearchParams()
   const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/account"

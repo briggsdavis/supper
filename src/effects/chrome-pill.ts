@@ -1,6 +1,11 @@
 import { PRISM_COAT } from "./chrome-cutlery.ts"
 import { HEAD, link, QUAD_VERT } from "./chrome-lens.ts"
 
+// The disc's prism coat without the fine scratch pass: under the pill's blur it isn't visible,
+// and it's the most expensive part of the shader.
+const PILL_COAT = PRISM_COAT.replace("float sc = scratches(l.xy + l.z * 0.5);", "float sc = 0.0;")
+if (PILL_COAT === PRISM_COAT) console.warn("chrome-pill: scratch pass not stripped")
+
 // A raymarched chrome pill with the disc's prism coat. One WebGL context renders every button:
 // each visible button gets drawn into the shared canvas, then copied into its own 2D canvas.
 
@@ -40,7 +45,7 @@ float map(vec3 p) {
   return plate(stadium(q.xy, uHalf), q.z, 0.17, 0.14) * 0.9;
 }
 
-${PRISM_COAT}
+${PILL_COAT}
 
 vec3 normalAt(vec3 p) {
   vec2 k = vec2(1.0, -1.0) * 0.0008;
@@ -81,7 +86,7 @@ void main() {
   float cover = 0.0;
   float edge = 0.0;
   bool hit = false;
-  for (int i = 0; i < 160; i++) {
+  for (int i = 0; i < 100; i++) {
     float d = map(ro + rd * t);
     if (d < 0.25 * px * t) {
       hit = true;
@@ -111,6 +116,8 @@ void main() {
 }`
 
 type Item = {
+  drawn: boolean
+  lastDraw: number
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   host: HTMLElement
@@ -122,6 +129,7 @@ type Item = {
 
 const pointer = { x: 0, y: 0, moved: false }
 const items = new Set<Item>()
+const byCanvas = new Map<Element, Item>()
 let nextSeed = Math.floor(Math.random() * 8)
 let engine: ReturnType<typeof createEngine> | null | undefined
 let raf = 0
@@ -201,22 +209,32 @@ function createEngine() {
 
 function frame(now: number) {
   raf = items.size ? requestAnimationFrame(frame) : 0
-  // 40fps is plenty for a slow shimmer and keeps many buttons cheap.
-  if (now - last < 24) return
+  // 30fps is plenty for a slow shimmer and keeps many buttons cheap.
+  if (now - last < 32) return
   last = now
   if (!engine) return
   const still = reduced?.matches ?? false
   const time = still ? 0 : now / 1000
   for (const item of items) {
     if (!item.visible) continue
-    const rect = item.host.getBoundingClientRect()
     const target = item.host.matches(":hover, :focus-visible") ? 1 : 0
-    item.hover += (target - item.hover) * 0.15
+    // With reduced motion the pill is static: draw once, then only while hover eases.
+    if (still && item.drawn && Math.abs(target - item.hover) < 0.01) continue
+    // Copying each pill out of WebGL is the costly step, so resting pills refresh at ~15fps
+    // (their drift is very slow); the hovered one stays at ~30fps.
+    if (!still && target === 0 && item.hover < 0.02 && now - item.lastDraw < 64) continue
+    // Easing scaled by elapsed time, so a pill drawn less often moves at the same speed.
+    const steps = item.lastDraw ? Math.min(4, (now - item.lastDraw) / 33) : 1
+    const ease = (rate: number) => 1 - Math.pow(1 - rate, steps)
+    item.lastDraw = now
+    item.hover += (target - item.hover) * ease(0.15)
+    item.drawn = true
+    const rect = item.host.getBoundingClientRect()
     const idle = still || !pointer.moved
     const tx = idle ? 0 : Math.max(-1, Math.min(1, ((pointer.x - rect.left) / rect.width) * 2 - 1))
     const ty = idle ? 0 : Math.max(-1, Math.min(1, 1 - ((pointer.y - rect.top) / rect.height) * 2))
-    item.light.x += (tx - item.light.x) * 0.08
-    item.light.y += (ty - item.light.y) * 0.08
+    item.light.x += (tx - item.light.x) * ease(0.08)
+    item.light.y += (ty - item.light.y) * ease(0.08)
     engine.draw(item, time)
   }
 }
@@ -236,8 +254,9 @@ function start() {
     )
     resize = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const item = [...items].find((i) => i.canvas === entry.target)
+        const item = byCanvas.get(entry.target)
         if (!item) continue
+        item.drawn = false
         const dpr = Math.min(devicePixelRatio, 2)
         item.canvas.width = Math.max(1, Math.round(entry.contentRect.width * dpr))
         item.canvas.height = Math.max(1, Math.round(entry.contentRect.height * dpr))
@@ -245,7 +264,7 @@ function start() {
     })
     seen = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        const item = [...items].find((i) => i.canvas === entry.target)
+        const item = byCanvas.get(entry.target)
         if (item) item.visible = entry.isIntersecting
       }
     })
@@ -265,16 +284,20 @@ export function mountPill(canvas: HTMLCanvasElement) {
     host,
     // Consecutive buttons get well-separated seeds (golden-angle spin in the shader).
     seed: nextSeed++ + 0.5,
+    drawn: false,
+    lastDraw: 0,
     visible: false,
     hover: 0,
     light: { x: 0, y: 0 },
   }
   items.add(item)
+  byCanvas.set(canvas, item)
   resize?.observe(canvas)
   seen?.observe(canvas)
   if (!raf) raf = requestAnimationFrame(frame)
   return () => {
     items.delete(item)
+    byCanvas.delete(canvas)
     resize?.unobserve(canvas)
     seen?.unobserve(canvas)
   }

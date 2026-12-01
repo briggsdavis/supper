@@ -57,6 +57,8 @@ function FilmGallery() {
                   <img
                     src={film.posterUrl}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     style={posterStyle}
                     className="absolute inset-0 h-full w-full rounded-media object-cover"
                   />
@@ -77,11 +79,14 @@ function FilmGallery() {
 // Slot each card sits in, relative to the active one. Clockwise: the right card comes to the
 // centre, the centre card moves left, the left card drops to the back, the back card comes in right.
 const SLOTS = {
-  center: "z-30 translate-x-0 scale-100 rotate-y-0 opacity-100 brightness-100",
-  right: "z-20 translate-x-[23%] scale-[0.86] -rotate-y-12 opacity-100 brightness-60",
-  back: "z-0 translate-x-0 scale-[0.72] rotate-y-0 opacity-0 brightness-40",
-  left: "z-20 -translate-x-[21.5%] scale-[0.89] rotate-y-12 opacity-100 brightness-60",
+  center: "z-30 translate-x-0 scale-100 rotate-y-0 opacity-100",
+  right: "z-20 translate-x-[23%] scale-[0.86] -rotate-y-12 opacity-100",
+  back: "z-0 translate-x-0 scale-[0.72] rotate-y-0 opacity-0",
+  left: "z-20 -translate-x-[21.5%] scale-[0.89] rotate-y-12 opacity-100",
 } as const
+// Side cards are dimmed with a black overlay rather than a brightness filter: same result,
+// but opacity animates on the compositor while filter repaints every frame.
+const DIM = { center: "opacity-0", right: "opacity-40", back: "opacity-60", left: "opacity-40" }
 const slotOf = (offset: number, count: number) => {
   if (offset === 0) return "center"
   if (offset === 1) return "right"
@@ -136,11 +141,21 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
                 event.preventDefault()
                 setActive(index)
               }}
-              className={`absolute inset-0 overflow-hidden rounded-media bg-neutral-900 shadow-[0_2rem_4rem_-1.5rem_#000] transition-[translate,scale,rotate,transform,opacity,filter] duration-1000 ease-site transform-3d motion-reduce:transition-none ${SLOTS[slot]} ${slot === "back" ? "pointer-events-none" : ""}`}
+              className={`absolute inset-0 overflow-hidden rounded-media bg-neutral-900 shadow-[0_2rem_4rem_-1.5rem_#000] transition-[translate,scale,rotate,transform,opacity] duration-1000 ease-site transform-3d motion-reduce:transition-none ${SLOTS[slot]} ${slot === "back" ? "pointer-events-none" : ""}`}
             >
               {film.posterUrl && (
-                <img src={film.posterUrl} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={film.posterUrl}
+                  alt=""
+                  decoding="async"
+                  fetchPriority={center ? "high" : "low"}
+                  className="h-full w-full object-cover"
+                />
               )}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-0 bg-black transition-opacity duration-1000 ease-site motion-reduce:transition-none ${DIM[slot]}`}
+              />
             </Link>
           )
         })}
@@ -195,6 +210,8 @@ function MealImage({ meal, shown }: { meal: Meal; shown: boolean }) {
     <img
       src={meal.imageUrl}
       alt=""
+      loading="lazy"
+      decoding="async"
       style={style}
       className={`absolute inset-0 h-full w-full object-cover transition-[opacity,scale] duration-700 ease-site ${shown ? "scale-100 opacity-100" : "scale-[1.04] opacity-0"}`}
     />
