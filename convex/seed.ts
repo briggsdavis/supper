@@ -1,9 +1,11 @@
 import { v } from "convex/values"
-import { internalMutation } from "./_generated/server"
+import { internalMutation, internalQuery } from "./_generated/server"
 
 const TITLES = [
   {
     slug: "ratatouille-2007",
+    experience:
+      "Step into a Paris kitchen for the night. A rustic potato leek soup arrives as Linguini panics on the line, and Remy's confit byaldi lands on your plate the moment Anton Ego takes his first bite.",
     name: "Ratatouille",
     kind: "movie" as const,
     year: 2007,
@@ -60,6 +62,8 @@ const TITLES = [
   },
   {
     slug: "the-godfather-1972",
+    experience:
+      "A long Sunday table in the Corleone style. Antipasti while the wedding plays out, Clemenza's gravy as he teaches Michael to cook for twenty, and cannoli at the very moment you'd expect.",
     name: "The Godfather",
     kind: "movie" as const,
     year: 1972,
@@ -120,6 +124,8 @@ const TITLES = [
   },
   {
     slug: "pulp-fiction-1994",
+    experience:
+      "A neon diner booth in Los Angeles. A Big Kahuna burger lands with Jules' famous tasting, and a five dollar shake arrives as Mia and Vincent hit Jack Rabbit Slim's.",
     name: "Pulp Fiction",
     kind: "movie" as const,
     year: 1994,
@@ -168,6 +174,88 @@ const TITLES = [
       },
     ],
   },
+  {
+    slug: "chef-2014",
+    experience:
+      "Hit the road with El Jefe. Yuca fries and pressed Cubanos follow the food truck from Miami to LA, with beignets for the New Orleans stop.",
+    name: "Chef",
+    kind: "movie" as const,
+    year: 2014,
+    synopsis:
+      "After a public meltdown costs him his restaurant job, a chef hits the road with a food truck, his son and his old line cook.",
+    recipes: [
+      {
+        slug: "cubano-chef",
+        name: "Cubano",
+        course: "Main",
+        summary: "The pressed Cuban sandwich Carl sells out of El Jefe from Miami to LA.",
+        ingredients: [
+          "2 lb pork shoulder",
+          "1 cup orange juice, 1/2 cup lime juice",
+          "6 cloves garlic, oregano, cumin",
+          "Cuban bread or soft hoagie rolls",
+          "Sliced ham",
+          "Swiss cheese",
+          "Dill pickles",
+          "Yellow mustard and butter",
+        ],
+        steps: [
+          "Marinate the pork overnight in the citrus, garlic, oregano and cumin mojo.",
+          "Roast low at 300F until it pulls apart, about 4 hours. Slice or shred.",
+          "Spread mustard on the bread. Layer pork, ham, Swiss and pickles.",
+          "Butter the outside and press in a hot pan until the cheese melts and the crust crackles.",
+          "Cut on the diagonal and serve hot.",
+        ],
+      },
+    ],
+  },
+]
+
+// One upcoming dinner per seeded title, so the home page has four films to show.
+const DINNERS = [
+  {
+    title: "ratatouille-2007",
+    slug: "ratatouille-2026-12-20",
+    startsAt: Date.UTC(2026, 11, 20, 0, 0),
+    categories: ["Family", "French"],
+    menu: [
+      { course: "To start", dish: "Potato leek soup" },
+      { course: "Main", dish: "Confit byaldi with pepper vinaigrette" },
+      { course: "Dessert", dish: "Creme brulee" },
+    ],
+  },
+  {
+    title: "the-godfather-1972",
+    slug: "the-godfather-2027-01-10",
+    startsAt: Date.UTC(2027, 0, 10, 0, 0),
+    categories: ["Classics", "Italian"],
+    menu: [
+      { course: "To start", dish: "Antipasti" },
+      { course: "Main", dish: "Clemenza's Sunday gravy" },
+      { course: "Dessert", dish: "Cannoli" },
+    ],
+  },
+  {
+    title: "pulp-fiction-1994",
+    slug: "pulp-fiction-2027-01-24",
+    startsAt: Date.UTC(2027, 0, 25, 0, 0),
+    categories: ["Cult classics", "Diner"],
+    menu: [
+      { course: "Main", dish: "Big Kahuna burger" },
+      { course: "Drink", dish: "Five dollar shake" },
+    ],
+  },
+  {
+    title: "chef-2014",
+    slug: "chef-2027-02-07",
+    startsAt: Date.UTC(2027, 1, 8, 0, 0),
+    categories: ["Date night", "Street food"],
+    menu: [
+      { course: "To start", dish: "Yuca fries" },
+      { course: "Main", dish: "Cubano" },
+      { course: "Dessert", dish: "Beignets" },
+    ],
+  },
 ]
 
 export const run = internalMutation({
@@ -181,6 +269,9 @@ export const run = internalMutation({
           .withIndex("by_slug", (q) => q.eq("slug", title.slug))
           .unique()
       )?._id
+      const existing = titleId === undefined ? null : await ctx.db.get("titles", titleId)
+      if (existing && existing.experience === undefined)
+        await ctx.db.patch("titles", existing._id, { experience: title.experience })
       titleId ??= await ctx.db.insert("titles", title)
       for (const recipe of recipes) {
         const hit = await ctx.db
@@ -192,31 +283,33 @@ export const run = internalMutation({
           await ctx.db.patch("recipes", hit._id, { course: recipe.course })
       }
     }
-    const rat = await ctx.db
-      .query("titles")
-      .withIndex("by_slug", (q) => q.eq("slug", "ratatouille-2007"))
-      .unique()
-    const slug = "ratatouille-2026-12-20"
-    const hit = await ctx.db
-      .query("events")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
-      .unique()
-    if (rat && hit === null) {
+    for (const dinner of DINNERS) {
+      const title = await ctx.db
+        .query("titles")
+        .withIndex("by_slug", (q) => q.eq("slug", dinner.title))
+        .unique()
+      const hit = await ctx.db
+        .query("events")
+        .withIndex("by_slug", (q) => q.eq("slug", dinner.slug))
+        .unique()
+      if (title === null) continue
+      if (hit !== null) {
+        if (hit.categories === undefined)
+          await ctx.db.patch("events", hit._id, { categories: dinner.categories })
+        continue
+      }
       await ctx.db.insert("events", {
-        slug,
-        titleId: rat._id,
-        startsAt: Date.UTC(2026, 11, 20, 0, 0),
+        slug: dinner.slug,
+        titleId: title._id,
+        startsAt: dinner.startsAt,
         address: "Address TBA",
         priceCents: 8500,
         capacity: 40,
         sold: 0,
         published: true,
+        categories: dinner.categories,
         note: "Doors at 6:30. Film starts at 7. Each course lands with its scene.",
-        menu: [
-          { course: "To start", dish: "Potato leek soup" },
-          { course: "Main", dish: "Confit byaldi with pepper vinaigrette" },
-          { course: "Dessert", dish: "Creme brulee" },
-        ],
+        menu: dinner.menu,
       })
     }
     return null
@@ -256,5 +349,17 @@ export const setRecipeImage = internalMutation({
     if (recipe.imageId) await ctx.storage.delete(recipe.imageId)
     await ctx.db.patch("recipes", recipe._id, { imageId: args.imageId })
     return null
+  },
+})
+
+export const hasPoster = internalQuery({
+  args: { slug: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const title = await ctx.db
+      .query("titles")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique()
+    return title === null || title.posterId !== undefined
   },
 })

@@ -1,4 +1,5 @@
 import type { FormEvent } from "react"
+import Faq from "../components/faq.tsx"
 import { ChromeDisc, solidButton } from "../components/marketing.tsx"
 
 const label =
@@ -18,11 +19,11 @@ function openEmailDraft(event: FormEvent<HTMLFormElement>) {
 
 export default function Contact() {
   return (
-    <section className="relative isolate overflow-hidden pt-21.5 text-paper max-md:pt-24">
-      <div className="relative mx-auto grid min-h-[calc(100svh-5.375rem)] max-w-7xl items-center gap-8 px-[max(5vw,1.5rem)] pt-8 pb-14 max-md:min-h-[calc(100svh-6rem)] md:grid-cols-2 lg:gap-14">
+    <section className="relative isolate overflow-hidden pt-25 text-paper max-md:pt-28">
+      <div className="relative mx-auto grid min-h-[calc(100svh-6.18rem)] max-w-7xl items-center gap-8 px-[max(5vw,1.5rem)] pt-8 pb-14 max-md:min-h-[calc(100svh-6rem)] md:grid-cols-[1.15fr_1fr] lg:gap-14">
         <ChromeDisc
           followPointer
-          className="relative w-full max-w-[38rem] justify-self-center max-md:absolute max-md:top-1/2 max-md:-left-[22vw] max-md:-z-1 max-md:w-[min(88vw,34rem)] max-md:-translate-y-1/2 max-md:opacity-30"
+          className="relative w-[118%] max-w-[48rem] justify-self-center max-md:absolute max-md:top-1/2 max-md:-left-[26vw] max-md:-z-1 max-md:w-[min(110vw,42rem)] max-md:-translate-y-1/2 max-md:opacity-30"
         />
         <div className="mx-auto w-full max-w-[36.875rem]">
           <h1 className="mb-5 text-4xl leading-none tracking-[-0.06em] motion-safe:animate-enter md:text-5xl">
@@ -72,6 +73,7 @@ export default function Contact() {
           </form>
         </div>
       </div>
+      <Faq />
     </section>
   )
 }

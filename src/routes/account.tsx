@@ -69,6 +69,9 @@ function AccountPage() {
         <section className="space-y-10">
           <Profile firstName={me.firstName} lastName={me.lastName} alerts={me.alerts} />
           <div className="flex flex-wrap gap-3">
+            <ButtonLink to="/preferences?next=/account" variant="ghost">
+              Movie preferences
+            </ButtonLink>
             {me.isAdmin && <ButtonLink to="/admin">Admin</ButtonLink>}
             <Button variant="ghost" onClick={() => void signOut()}>
               Sign out
@@ -93,7 +96,7 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
         className="w-16 shrink-0 text-xs"
       />
       <div>
-        <p className="font-display text-2xl text-paper">{order.title?.name}</p>
+        <p className="font-display text-2xl text-paper uppercase">{order.title?.name}</p>
         <p className="text-sm text-neutral-400">
           {longDate(order.event.startsAt)} · {time(order.event.startsAt)}
         </p>

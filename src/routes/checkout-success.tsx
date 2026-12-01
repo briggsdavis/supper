@@ -39,7 +39,7 @@ function Success() {
 
   return (
     <Page className="max-w-xl py-24">
-      <Heading>{order.title?.name ?? "Dinner"}</Heading>
+      <Heading className="uppercase">{order.title?.name ?? "Dinner"}</Heading>
       {order.event && (
         <p className="mt-6 text-lg text-neutral-300">
           {order.quantity} {order.quantity === 1 ? "seat" : "seats"} ·{" "}

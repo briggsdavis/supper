@@ -35,7 +35,7 @@ export default function Event() {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-5xl leading-none tracking-tight text-paper focus:outline-none md:text-7xl"
+            className="font-display text-5xl leading-none tracking-tight text-paper uppercase focus:outline-none md:text-7xl"
           >
             {name}
           </h1>
@@ -57,7 +57,7 @@ export default function Event() {
 
       {event && event.menu.length > 0 && (
         <section className="mt-16 border-t border-white/10 pt-12">
-          <h2 className="font-display text-3xl text-paper">The menu</h2>
+          <h2 className="font-display text-3xl tracking-[0.04em] text-paper uppercase">Menu</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {event.menu.map((c, i) => (
               <li key={i} className="rounded-2xl border border-white/10 p-6">
@@ -71,7 +71,7 @@ export default function Event() {
               to={`/movies/${event.title.slug}`}
               className="mt-6 inline-block text-sm text-neutral-400 underline-offset-4 hover:text-paper hover:underline"
             >
-              Recipes from {name}
+              Recipes from {name.toUpperCase()}
             </Link>
           )}
         </section>

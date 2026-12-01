@@ -25,7 +25,7 @@ export function EmailSignIn({ next, admin = false }: { next: string; admin?: boo
     <Page className="max-w-md py-24">
       {sentTo ? (
         <div className="space-y-4">
-          <Heading>Check your email</Heading>
+          <Heading className="text-center">Check your email</Heading>
           <p className="text-neutral-300">
             We sent a sign-in link to <span className="text-paper">{sentTo}</span>. It works for 10
             minutes.
@@ -68,7 +68,7 @@ export function EmailSignIn({ next, admin = false }: { next: string; admin?: boo
             }
           }}
         >
-          <div className="space-y-3">
+          <div className="space-y-3 text-center">
             <Heading>{admin ? "Admin sign-in" : "Take a seat"}</Heading>
             <p className="text-neutral-400">
               {admin

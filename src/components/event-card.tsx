@@ -26,11 +26,25 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
           />
           <div className="flex min-w-0 flex-1 flex-col gap-3 py-1">
             <div>
-              <h3 className="font-display text-2xl wrap-break-word text-paper">{name}</h3>
+              <h3 className="font-display text-2xl font-black tracking-tight wrap-break-word text-paper uppercase">
+                {name}
+              </h3>
               <p className="mt-1 font-mono text-sm text-neutral-300">
                 {weekday(event.startsAt)} {shortDate(event.startsAt)} · {time(event.startsAt)}
               </p>
               <p className="font-mono text-sm wrap-break-word text-neutral-500">{event.address}</p>
+              {event.categories && event.categories.length > 0 && (
+                <p className="mt-2 flex flex-wrap gap-1.5">
+                  {event.categories.map((c) => (
+                    <span
+                      key={c}
+                      className="rounded-full border border-white/15 px-2.5 py-0.5 font-mono text-[0.7rem] text-neutral-300"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </p>
+              )}
             </div>
             <p className="font-mono text-sm">
               <span className="text-paper">{money(event.priceCents)}</span>

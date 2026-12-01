@@ -45,7 +45,7 @@ export default function Recipe() {
               to={`/movies/${recipe.title.slug}`}
               className="mt-3 inline-block font-mono text-sm text-neutral-400 hover:text-paper"
             >
-              From {recipe.title.name}
+              From {recipe.title.name.toUpperCase()}
             </Link>
           )}
           <p className="mt-5 max-w-2xl text-lg text-neutral-300">

@@ -23,6 +23,7 @@ export const list = query({
   },
 })
 
+// Up to four titles with upcoming dinners, soonest first, each with its next showtime.
 export const featured = query({
   args: { after: v.number() },
   handler: async (ctx, args) => {
@@ -32,18 +33,30 @@ export const featured = query({
         q.eq("published", true).gt("startsAt", args.after),
       )
       .take(50)
-    const titleIds = [...new Set(events.map((e) => e.titleId))].slice(0, 3)
-    const titles = (await Promise.all(titleIds.map((id) => ctx.db.get("titles", id)))).filter(
-      (t) => t !== null,
+    const next = new Map<string, (typeof events)[number]>()
+    for (const e of events) if (!next.has(e.titleId)) next.set(e.titleId, e)
+    const picks = [...next.values()].slice(0, 4)
+    const titles = await Promise.all(
+      picks.map(async (e) => ({ event: e, title: await ctx.db.get("titles", e.titleId) })),
     )
     return await Promise.all(
-      titles.map(async (t) => {
-        const recipe = await ctx.db
-          .query("recipes")
-          .withIndex("by_titleId", (q) => q.eq("titleId", t._id))
-          .first()
-        return { ...(await withPoster(ctx, t)), recipeName: recipe?.name ?? null }
-      }),
+      titles.flatMap(({ event, title: t }) =>
+        t === null
+          ? []
+          : [
+              (async () => {
+                const recipe = await ctx.db
+                  .query("recipes")
+                  .withIndex("by_titleId", (q) => q.eq("titleId", t._id))
+                  .first()
+                return {
+                  ...(await withPoster(ctx, t)),
+                  recipeName: recipe?.name ?? null,
+                  nextShow: { startsAt: event.startsAt, slug: event.slug },
+                }
+              })(),
+            ],
+      ),
     )
   },
 })
@@ -106,6 +119,7 @@ export const save = mutation({
     kind: vKind,
     year: v.optional(v.number()),
     synopsis: v.string(),
+    experience: v.optional(v.string()),
     posterId: v.optional(v.id("_storage")),
   },
   returns: v.id("titles"),
@@ -122,7 +136,13 @@ export const save = mutation({
       fields.year ? `${name} ${fields.year}` : name,
       id,
     )
-    const doc = { ...fields, name, slug, synopsis: fields.synopsis.trim() }
+    const doc = {
+      ...fields,
+      name,
+      slug,
+      synopsis: fields.synopsis.trim(),
+      experience: fields.experience?.trim() || undefined,
+    }
     if (id === undefined) return await ctx.db.insert("titles", doc)
     const old = await ctx.db.get("titles", id)
     if (old === null) throw new ConvexError("Title not found.")

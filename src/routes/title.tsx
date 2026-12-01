@@ -43,6 +43,17 @@ export default function Title() {
         </div>
       </div>
 
+      {title?.experience && (
+        <section className="mt-16 border-t border-white/10 pt-12">
+          <h2 className="font-display text-3xl tracking-[0.04em] text-paper uppercase">
+            Experience
+          </h2>
+          <p className="mt-5 max-w-3xl text-lg leading-[1.7] text-neutral-300">
+            {title.experience}
+          </p>
+        </section>
+      )}
+
       {title && <TitleRecipes title={title} />}
     </Page>
   )

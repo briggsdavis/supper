@@ -51,6 +51,35 @@ const GALLERIES: Record<string, string[]> = {
   ],
 }
 
+// 4:5 Unsplash posters for seeded titles that don't have one yet.
+const poster = (id: string) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&h=1250&q=75&fm=jpg`
+const POSTERS: Record<string, string> = {
+  "ratatouille-2007": poster("photo-1572453800999-e8d2d1589b7c"),
+  "the-godfather-1972": poster("photo-1515516969-d4008cc6241a"),
+  "pulp-fiction-1994": poster("photo-1568901346375-23c9450c58cd"),
+  "chef-2014": poster("photo-1504674900247-0877df9cc836"),
+}
+
+export const posters = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    for (const [slug, url] of Object.entries(POSTERS)) {
+      const has: boolean = await ctx.runQuery(internal.seed.hasPoster, { slug })
+      if (has) continue
+      const res = await fetch(url)
+      if (!res.ok) {
+        console.warn(`${res.status} fetching poster for ${slug}`)
+        continue
+      }
+      const posterId = await ctx.storage.store(await res.blob())
+      await ctx.runMutation(internal.seed.setPoster, { slug, posterId })
+    }
+    return null
+  },
+})
+
 export const run = internalAction({
   args: { slug: v.optional(v.string()) },
   returns: v.null(),

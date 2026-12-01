@@ -12,8 +12,8 @@ export default function Titles() {
 
   return (
     <Page wide className="max-sm:px-4">
-      <Heading>Eat the movie</Heading>
-      <p className="mt-4 max-w-xl text-neutral-400">
+      <Heading className="text-center">Eat the movie</Heading>
+      <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Find a movie or show and cook what's on screen.
       </p>
       <Input
@@ -22,7 +22,7 @@ export default function Titles() {
         onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
         placeholder="Search movies and shows"
         aria-label="Search movies and shows"
-        className="mt-8 max-w-md"
+        className="mx-auto mt-8 block max-w-md"
       />
       <div className="mt-10">
         {titles === undefined ? (
@@ -49,7 +49,7 @@ export default function Titles() {
                       style={posterStyle}
                       className="motion-safe:transition motion-safe:group-hover:-translate-y-1"
                     />
-                    <p className="mt-3 font-display text-lg text-paper">{t.name}</p>
+                    <p className="mt-3 font-display text-lg text-paper uppercase">{t.name}</p>
                     <p className="font-mono text-xs text-neutral-500">
                       {t.kind === "show" ? "Show" : "Movie"}
                       {t.year ? ` · ${t.year}` : ""}
@@ -61,7 +61,7 @@ export default function Titles() {
           </div>
         )}
       </div>
-      <div className="mt-16 max-w-2xl border-t border-white/10 pt-12">
+      <div className="mx-auto mt-16 max-w-2xl border-t border-white/10 pt-12">
         <Suggestions />
       </div>
     </Page>

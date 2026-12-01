@@ -1,10 +1,12 @@
 import { useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react"
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { Link } from "react-router"
 import { api } from "../../convex/_generated/api"
+import { shortDate, time, TODAY, weekday } from "../lib.ts"
 import { smoothScrollTo } from "../smooth-scroll.ts"
 import { DetailLink, useImageTransition } from "./detail-link.tsx"
+import HowItWorks from "./how-it-works.tsx"
 import { mono, outlineButton, Reveal, section, sectionTitle } from "./marketing.tsx"
 
 function scrollToPlaying(event: MouseEvent<HTMLAnchorElement>) {
@@ -16,77 +18,53 @@ function scrollToPlaying(event: MouseEvent<HTMLAnchorElement>) {
   smoothScrollTo(playing)
 }
 
+type Film = FunctionReturnType<typeof api.titles.featured>[number]
+
+// Shared by the hero carousel and the Now Playing columns, so both show the same films.
+export function useNowPlaying() {
+  return useQuery(api.titles.featured, { after: TODAY })
+}
+
+const showtime = (film: Film) =>
+  `${weekday(film.nextShow.startsAt)} ${shortDate(film.nextShow.startsAt)} · ${time(film.nextShow.startsAt)}`
+
+// Four columns. The hovered poster grows 20% and lifts out of the row.
 function FilmGallery() {
-  const [now] = useState(() => Date.now())
-  const films = useQuery(api.titles.featured, { after: now })
-  const [active, setActive] = useState<number | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const activate = (index: number) => {
-    clearTimeout(timer.current)
-    setActive(index)
-  }
-  const deactivate = () => {
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setActive(null), 160)
-  }
+  const films = useNowPlaying()
 
   if (films?.length === 0)
     return (
       <p className="text-center text-muted">No dinners on the calendar yet. Check back soon.</p>
     )
 
-  const few = (films?.length ?? 0) < 3
-
   return (
-    <div
-      className="flex justify-center gap-5.5 max-sm:flex-col max-sm:gap-7"
-      onPointerLeave={deactivate}
-    >
-      {films?.map((film, index) => (
+    <div className="grid grid-cols-4 gap-5.5 max-md:grid-cols-2 max-md:gap-4">
+      {films?.map((film) => (
         <Reveal
           key={film._id}
-          className={`supper-film-card min-w-0 flex-1 max-sm:basis-auto ${few ? "sm:max-w-[calc((100%-2.75rem)/3)]" : active === null ? "" : active === index ? "grow-[1.15]" : "grow-[0.925]"}`}
+          className="supper-film-card relative min-w-0 focus-within:z-10 hover:z-10"
         >
           <DetailLink
             section="movies"
             slug={film.slug}
             preview={{ name: film.name, imageUrl: film.posterUrl, description: film.synopsis }}
-            onPointerEnter={(event) => {
-              if (event.pointerType !== "touch") activate(index)
-            }}
-            onFocus={() => activate(index)}
-            onBlur={deactivate}
-            className="group block"
+            className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
           >
             {(posterStyle) => (
-              <>
-                <div className="relative aspect-9/16 overflow-hidden rounded-media bg-neutral-900">
-                  {film.posterUrl && (
-                    <img
-                      src={film.posterUrl}
-                      alt=""
-                      style={posterStyle}
-                      className="absolute inset-0 h-full w-full rounded-media object-cover transition-transform duration-900 ease-site group-hover:scale-[1.07] group-focus-visible:scale-[1.07] motion-reduce:transition-none"
-                    />
-                  )}
-                  {film.year && (
-                    <span
-                      className={`${mono} absolute right-4.25 bottom-4.75 [text-shadow:0_1px_0.5rem_#000]`}
-                    >
-                      {film.year}
-                    </span>
-                  )}
-                </div>
-                <h3 className="pt-4.25 text-xl leading-[1.25]">{film.name}</h3>
-                {film.recipeName && (
-                  <span className="mt-2 block font-mono text-xs tracking-[0.06em] text-muted">
-                    Served with {film.recipeName}
-                  </span>
+              <div className="relative aspect-4/5 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]">
+                {film.posterUrl && (
+                  <img
+                    src={film.posterUrl}
+                    alt=""
+                    style={posterStyle}
+                    className="absolute inset-0 h-full w-full rounded-media object-cover"
+                  />
                 )}
-              </>
+                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent px-4 pt-16 pb-4">
+                  <h3 className="text-lg leading-[1.2] text-paper uppercase">{film.name}</h3>
+                  <p className={`${mono} mt-1.5 text-paper/75`}>{showtime(film)}</p>
+                </div>
+              </div>
             )}
           </DetailLink>
         </Reveal>
@@ -95,180 +73,82 @@ function FilmGallery() {
   )
 }
 
-// Free cinema imagery: photos from Unsplash, muted clips from Mixkit (about a quarter are video).
-const unsplash = (id: string) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=75`
-const mixkit = (id: number) => `https://assets.mixkit.co/videos/${id}/${id}-720.mp4`
-
-type ScatterItem = {
-  src: string
-  video?: boolean
-  left: number // % of the field
-  top: number // % of the field
-  width: number // vw
-  ratio: string
-  speed: number // parallax strength, negative drifts the other way
+// Slot each card sits in, relative to the active one. Clockwise: the right card comes to the
+// centre, the centre card moves left, the left card drops to the back, the back card comes in right.
+const SLOTS = {
+  center: "z-30 translate-x-0 scale-100 rotate-y-0 opacity-100 brightness-100",
+  right: "z-20 translate-x-[23%] scale-[0.86] -rotate-y-12 opacity-100 brightness-60",
+  back: "z-0 translate-x-0 scale-[0.72] rotate-y-0 opacity-0 brightness-40",
+  left: "z-20 -translate-x-[21.5%] scale-[0.89] rotate-y-12 opacity-100 brightness-60",
+} as const
+const slotOf = (offset: number, count: number) => {
+  if (offset === 0) return "center"
+  if (offset === 1) return "right"
+  if (offset === count - 1) return "left"
+  return "back"
 }
 
-const scatterItems: ScatterItem[] = [
-  {
-    src: unsplash("1478720568477-152d9b164e26"),
-    left: 5,
-    top: 1,
-    width: 30,
-    ratio: "3/2",
-    speed: 0.12,
-  },
-  { src: mixkit(28422), video: true, left: 41, top: 7, width: 22, ratio: "4/5", speed: -0.06 },
-  {
-    src: unsplash("1489599849927-2ee91cede3ba"),
-    left: 70,
-    top: 0,
-    width: 26,
-    ratio: "3/4",
-    speed: 0.18,
-  },
-  {
-    src: unsplash("1517604931442-7e0c8ed2963c"),
-    left: 2,
-    top: 30,
-    width: 15,
-    ratio: "16/9",
-    speed: -0.1,
-  },
-  {
-    src: unsplash("1485846234645-a62644f84728"),
-    left: 21,
-    top: 40,
-    width: 18,
-    ratio: "3/2",
-    speed: 0.08,
-  },
-  { src: mixkit(25478), video: true, left: 52, top: 35, width: 32, ratio: "16/9", speed: 0.22 },
-  {
-    src: unsplash("1574267432553-4b4628081c31"),
-    left: 86,
-    top: 47,
-    width: 12,
-    ratio: "2/3",
-    speed: -0.04,
-  },
-  {
-    src: unsplash("1536440136628-849c177e76a1"),
-    left: 3,
-    top: 64,
-    width: 28,
-    ratio: "16/10",
-    speed: 0.16,
-  },
-  {
-    src: unsplash("1626814026160-2237a95fc5a0"),
-    left: 37,
-    top: 62,
-    width: 20,
-    ratio: "4/5",
-    speed: -0.08,
-  },
-  { src: mixkit(28417), video: true, left: 63, top: 72, width: 30, ratio: "16/10", speed: 0.1 },
-  {
-    src: unsplash("1485095329183-d0797cdc5676"),
-    left: 22,
-    top: 88,
-    width: 16,
-    ratio: "3/2",
-    speed: 0.2,
-  },
-  {
-    src: unsplash("1535016120720-40c646be5580"),
-    left: 48,
-    top: 92,
-    width: 13,
-    ratio: "1/1",
-    speed: -0.12,
-  },
-]
-
-// About a viewport of scattered cinema photos and clips, each drifting at its own parallax speed.
-export function MovieScatter() {
-  const field = useRef<HTMLDivElement>(null)
+export function NowPlayingCarousel({ className = "" }: { className?: string }) {
+  const films = useNowPlaying()
+  const [active, setActive] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const count = films?.length ?? 0
 
   useEffect(() => {
-    const root = field.current
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const items = [...root.querySelectorAll<HTMLElement>("[data-scatter]")]
-    let frame = 0
+    if (count < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = setInterval(() => setActive((a) => (a + 1) % count), 4200)
+    return () => clearInterval(id)
+  }, [count, paused])
 
-    const update = () => {
-      frame = 0
-      const vh = window.innerHeight
-      for (const item of items) {
-        const rect = item.getBoundingClientRect()
-        // -1 entering from the bottom, 0 centred, 1 leaving at the top
-        const p = Math.max(
-          -1,
-          Math.min(1, (vh / 2 - (rect.top + rect.height / 2)) / (vh / 2 + rect.height / 2)),
-        )
-        const inner = item.firstElementChild as HTMLElement
-        inner.style.transform = `translate3d(0, ${(-p * Number(item.dataset.speed) * vh).toFixed(1)}px, 0)`
-      }
-    }
-    const request = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-
-    update()
-    window.addEventListener("scroll", request, { passive: true })
-    window.addEventListener("resize", request)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", request)
-      window.removeEventListener("resize", request)
-    }
-  }, [])
+  if (!films || count === 0) return null
+  const current = films[active % count]
 
   return (
-    <section aria-hidden="true" className="relative overflow-hidden py-[12svh]">
-      <div ref={field} className="relative mx-auto h-[150svh] max-md:h-[130svh]">
-        {scatterItems.map((item) => (
-          <div
-            key={item.src}
-            data-scatter
-            data-speed={item.speed}
-            className="absolute max-md:w-[calc(var(--w)*1.6)]!"
-            style={
-              {
-                left: `${item.left}%`,
-                top: `${item.top}%`,
-                width: `${item.width}vw`,
-                "--w": `${item.width}vw`,
-                maxWidth: `${100 - item.left}%`,
-              } as CSSProperties
-            }
-          >
-            <div className="will-change-transform">
-              {item.video ? (
-                <video
-                  src={item.src}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  className="block w-full rounded-media bg-[#1a1818] object-cover"
-                  style={{ aspectRatio: item.ratio }}
-                />
-              ) : (
-                <img
-                  src={item.src}
-                  alt=""
-                  loading="lazy"
-                  className="block w-full rounded-media bg-[#1a1818] object-cover"
-                  style={{ aspectRatio: item.ratio }}
-                />
+    <section
+      aria-labelledby="hero-playing-title"
+      aria-roledescription="carousel"
+      className={`flex flex-col items-center ${className}`}
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <h2
+        id="hero-playing-title"
+        className={`${mono} mb-5 font-semibold tracking-[0.2em] text-paper uppercase`}
+      >
+        Now Playing
+      </h2>
+      <div className="relative aspect-4/5 h-[min(36svh,21rem)] perspective-[80rem] max-md:h-[min(32svh,18rem)]">
+        {films.map((film, index) => {
+          const slot = slotOf((index - active + count) % count, count)
+          const center = slot === "center"
+          return (
+            <Link
+              key={film._id}
+              to={center ? `/movies/${film.slug}` : "#"}
+              aria-label={center ? `${film.name}, ${showtime(film)}` : `Show ${film.name}`}
+              aria-hidden={slot === "back" || undefined}
+              tabIndex={slot === "back" ? -1 : undefined}
+              onClick={(event) => {
+                if (center) return
+                event.preventDefault()
+                setActive(index)
+              }}
+              className={`absolute inset-0 overflow-hidden rounded-media bg-neutral-900 shadow-[0_2rem_4rem_-1.5rem_#000] transition-[translate,scale,rotate,transform,opacity,filter] duration-1000 ease-site transform-3d motion-reduce:transition-none ${SLOTS[slot]} ${slot === "back" ? "pointer-events-none" : ""}`}
+            >
+              {film.posterUrl && (
+                <img src={film.posterUrl} alt="" className="h-full w-full object-cover" />
               )}
-            </div>
-          </div>
-        ))}
+            </Link>
+          )
+        })}
+      </div>
+      <div aria-live="polite" className="mt-4 text-center [text-shadow:0_1px_0.75rem_#000]">
+        <p key={current._id} className="animate-enter text-xl leading-tight text-paper uppercase">
+          {current.name}
+        </p>
+        <p className={`${mono} mt-1 text-muted`}>{showtime(current)}</p>
       </div>
     </section>
   )
@@ -322,7 +202,7 @@ function MealImage({ meal, shown }: { meal: Meal; shown: boolean }) {
 
 // Indexed list with one large image over its centre. The block pins while you scroll and steps
 // through the dishes; hovering a row also selects it. The active row lights up, the rest mute.
-function MealIndex({ meals }: { meals: Meal[] }) {
+function MealIndex({ meals, heading }: { meals: Meal[]; heading: ReactNode }) {
   const [active, setActive] = useState(0)
   const track = useRef<HTMLDivElement>(null)
   const current = meals[active] ?? meals[0]
@@ -354,24 +234,25 @@ function MealIndex({ meals }: { meals: Meal[] }) {
 
   return (
     <div ref={track} className="relative" style={{ height: `${100 + meals.length * 45}svh` }}>
-      <div className="sticky top-0 flex h-svh items-center">
+      <div className="sticky top-0 flex h-svh flex-col justify-center pt-[6.18rem] pb-6 max-md:pt-28">
+        {heading}
         <div className="relative grid w-full items-center max-md:gap-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-10 mx-auto w-[min(48vw,52rem)] max-md:w-full md:col-start-1 md:row-start-1"
+            className="pointer-events-none relative z-10 mx-auto w-[min(42vw,46rem,calc((100svh-22rem)*16/9))] max-md:w-full md:col-start-1 md:row-start-1"
           >
             <div className="relative aspect-video overflow-hidden rounded-media bg-[#1a1818]">
               {meals.map((meal, index) => (
                 <MealImage key={meal._id} meal={meal} shown={index === active} />
               ))}
             </div>
-            <div className="pt-5 text-center [text-shadow:0_2px_1rem_#000]">
-              <p className="font-serif text-3xl leading-[1.05] text-paper md:text-5xl">
+            <div className="pt-4 text-center [text-shadow:0_2px_1rem_#000]">
+              <p className="font-serif text-3xl leading-[1.05] text-paper md:text-4xl">
                 {current.name}
               </p>
               {(current.title || current.course) && (
                 <p className={`${mono} mt-3 text-muted uppercase`}>
-                  {[current.title?.name, current.course].filter(Boolean).join(" / ")}
+                  {[current.title?.name?.toUpperCase(), current.course].filter(Boolean).join(" / ")}
                 </p>
               )}
             </div>
@@ -443,19 +324,35 @@ export default function HomeSections() {
         </div>
       </section>
 
+      <HowItWorks />
+
       <section
-        className={`${section} scroll-mt-25 py-30 max-sm:scroll-mt-28 max-sm:py-20`}
+        className={`${section} scroll-mt-25 pb-20 max-sm:scroll-mt-28 max-sm:pb-14`}
         id="menu"
         tabIndex={-1}
         aria-labelledby="menu-title"
       >
-        <Reveal className="mb-13.75 max-sm:mb-9">
-          <h2 id="menu-title" className={`${sectionTitle} text-4xl md:text-5xl lg:text-6xl`}>
+        {meals && meals.length > 0 ? (
+          <MealIndex
+            meals={meals}
+            heading={
+              <h2
+                id="menu-title"
+                className={`${sectionTitle} mb-6 text-center text-4xl md:text-5xl lg:text-6xl`}
+              >
+                Scenes you can <em>taste.</em>
+              </h2>
+            }
+          />
+        ) : (
+          <h2
+            id="menu-title"
+            className={`${sectionTitle} pt-20 text-center text-4xl md:text-5xl lg:text-6xl`}
+          >
             Scenes you can <em>taste.</em>
           </h2>
-        </Reveal>
-        {meals && meals.length > 0 && <MealIndex meals={meals} />}
-        <div className="mt-8.5 flex justify-end max-sm:justify-start">
+        )}
+        <div className="mt-8.5 flex justify-center">
           <Link to="/contact" className={outlineButton}>
             Make it a movie night
           </Link>

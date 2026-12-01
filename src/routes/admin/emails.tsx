@@ -17,14 +17,14 @@ export default function Emails() {
       ) : results.length ? (
         <div className="overflow-x-auto border-y border-line">
           <table className="w-full text-left text-sm">
-            <caption className="sr-only">Popup email signups</caption>
+            <caption className="sr-only">Email signups</caption>
             <thead className="border-b border-line text-muted">
               <tr>
                 <th scope="col" className="p-3">
                   Email
                 </th>
                 <th scope="col" className="p-3">
-                  Popup
+                  Source
                 </th>
                 <th scope="col" className="p-3">
                   Signed up
@@ -47,7 +47,7 @@ export default function Emails() {
           </table>
         </div>
       ) : (
-        <Empty>No popup email signups yet.</Empty>
+        <Empty>No email signups yet.</Empty>
       )}
       {(status === "CanLoadMore" || status === "LoadingMore") && (
         <Button

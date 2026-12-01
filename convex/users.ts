@@ -29,6 +29,7 @@ export const me = query({
       name: user.name ?? "",
       ...nameParts(user),
       alerts: user.alerts ?? false,
+      likedTitles: user.likedTitles ?? null,
       hasFullName: hasFullName(user),
       email: await emailOf(ctx, userId),
       isAdmin: await isAdmin(ctx, userId),
@@ -66,6 +67,21 @@ export const setAlerts = mutation({
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx)
     await ctx.db.patch("users", userId, { alerts: args.alerts })
+    return null
+  },
+})
+
+// Movies the guest likes. An empty list means they skipped the question.
+export const setLikedTitles = mutation({
+  args: { titleIds: v.array(v.id("titles")) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx)
+    const ids = [...new Set(args.titleIds)].slice(0, 100)
+    for (const id of ids) {
+      if ((await ctx.db.get("titles", id)) === null) throw new ConvexError("Unknown movie.")
+    }
+    await ctx.db.patch("users", userId, { likedTitles: ids })
     return null
   },
 })

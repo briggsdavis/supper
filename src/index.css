@@ -38,6 +38,12 @@
     cursor: pointer;
   }
 
+  /* Buttons are all caps site wide. */
+  :is(button, [role="button"], input[type="submit"], input[type="button"]) {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
   :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-display);
     font-weight: 500;
@@ -197,7 +203,6 @@ html.supper-intro .supper-site {
 
 .supper-film-card {
   transition:
-    flex-grow 1250ms var(--ease-site),
     opacity 0.8s ease var(--reveal-delay, 0s),
     transform 0.8s var(--ease-site) var(--reveal-delay, 0s),
     filter 0.7s ease var(--reveal-delay, 0s);
@@ -207,6 +212,9 @@ html.supper-intro .supper-site {
 }
 .supper-film-card:nth-child(3) {
   --reveal-delay: 0.2s;
+}
+.supper-film-card:nth-child(4) {
+  --reveal-delay: 0.3s;
 }
 
 @keyframes supper-route-in {

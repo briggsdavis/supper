@@ -53,7 +53,7 @@ export default function MovieMosaic({
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-[min(3rem,15cqw)] leading-none tracking-tight text-paper focus:outline-none"
+            className="font-display text-[min(3rem,15cqw)] leading-none tracking-tight text-paper uppercase focus:outline-none"
           >
             {name}
           </h1>

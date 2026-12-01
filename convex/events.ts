@@ -12,6 +12,19 @@ async function withTitle(ctx: QueryCtx, event: Doc<"events">) {
   return { ...event, title: title && (await withPoster(ctx, title)) }
 }
 
+// Trimmed, de-duplicated (case-insensitive) and capped; empty becomes undefined.
+function cleanCategories(list: string[] | undefined) {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of list ?? []) {
+    const c = raw.trim().slice(0, 40)
+    if (!c || seen.has(c.toLowerCase())) continue
+    seen.add(c.toLowerCase())
+    out.push(c)
+  }
+  return out.length ? out.slice(0, 12) : undefined
+}
+
 export const upcoming = query({
   args: { after: v.number() },
   handler: async (ctx, args) => {
@@ -70,6 +83,7 @@ export const save = mutation({
     capacity: v.number(),
     menu: v.array(vCourse),
     note: v.optional(v.string()),
+    categories: v.optional(v.array(v.string())),
     published: v.boolean(),
   },
   returns: v.id("events"),
@@ -101,6 +115,7 @@ export const save = mutation({
       sold,
       address: fields.address.trim(),
       note: fields.note?.trim() || undefined,
+      categories: cleanCategories(fields.categories),
       menu: fields.menu.filter((c) => c.dish.trim()),
     }
     const eventId = id === undefined ? await ctx.db.insert("events", doc) : id

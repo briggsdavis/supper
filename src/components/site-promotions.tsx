@@ -80,32 +80,63 @@ export function AnnouncementBar({
   onHeightChange: (height: number) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+
+  // Drop in once the first-visit hero intro (html.supper-intro) has finished.
+  useEffect(() => {
+    const root = document.documentElement
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const reveal = () => {
+      timer = setTimeout(() => setShown(true), 250)
+    }
+    if (!root.classList.contains("supper-intro")) {
+      reveal()
+      return () => clearTimeout(timer)
+    }
+    const observer = new MutationObserver(() => {
+      if (root.classList.contains("supper-intro")) return
+      observer.disconnect()
+      reveal()
+    })
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] })
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+    }
+  }, [])
+
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
-    const measure = () => onHeightChange(element.getBoundingClientRect().height)
+    const measure = () => onHeightChange(shown ? element.getBoundingClientRect().height : 0)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [bar.text, onHeightChange])
+  }, [bar.text, onHeightChange, shown])
 
   return (
     <div
-      ref={ref}
-      className="pointer-events-auto text-center text-sm leading-snug font-medium"
-      style={{ backgroundColor: bar.color, color: readableText(bar.color) }}
+      className={`grid transition-[grid-template-rows] duration-700 ease-site motion-reduce:transition-none ${shown ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
     >
-      {bar.link ? (
-        <PromotionLink
-          href={bar.link}
-          className="block px-4 py-2.5 wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
+      <div className="overflow-hidden">
+        <div
+          ref={ref}
+          className={`pointer-events-auto text-center text-sm leading-snug font-medium transition-transform duration-700 ease-site motion-reduce:transition-none ${shown ? "translate-y-0" : "-translate-y-full"}`}
+          style={{ backgroundColor: bar.color, color: readableText(bar.color) }}
         >
-          {bar.text}
-        </PromotionLink>
-      ) : (
-        <p className="px-4 py-2.5 wrap-break-word">{bar.text}</p>
-      )}
+          {bar.link ? (
+            <PromotionLink
+              href={bar.link}
+              className="block px-4 py-2.5 wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
+            >
+              {bar.text}
+            </PromotionLink>
+          ) : (
+            <p className="px-4 py-2.5 wrap-break-word">{bar.text}</p>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

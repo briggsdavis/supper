@@ -19,7 +19,7 @@ const BTN = {
 type Variant = keyof typeof BTN
 const btn = (variant: Variant, className?: string) =>
   cx(
-    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium tracking-[0.06em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50",
     BTN[variant],
     className,
   )
@@ -120,7 +120,7 @@ export function Poster({
       {url ? (
         <img src={url} alt={name} className="h-full w-full object-cover" />
       ) : (
-        <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_top,#26232a,#0c0b0d)] p-4 text-center font-display text-2xl text-paper/80">
+        <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_top,#26232a,#0c0b0d)] p-4 text-center font-display text-2xl text-paper/80 uppercase">
           {name}
         </div>
       )}

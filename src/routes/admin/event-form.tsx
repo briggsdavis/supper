@@ -43,6 +43,7 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
     price: event ? String(event.priceCents / 100) : "",
     capacity: event ? String(event.capacity) : "",
     note: event?.note ?? "",
+    categories: event?.categories?.join(", ") ?? "",
     menu: event?.menu.length ? event.menu : COURSES,
     published: event?.published ?? false,
   })
@@ -68,6 +69,10 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             priceCents: Math.round(Number(f.price) * 100),
             capacity: Number(f.capacity),
             note: f.note,
+            categories: f.categories
+              .split(",")
+              .map((c) => c.trim())
+              .filter(Boolean),
             menu: f.menu,
             published: f.published,
           })
@@ -124,6 +129,16 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
           />
         </Field>
       </div>
+      <Field
+        label="Categories"
+        hint="Comma separated, e.g. Date night, Family, Italian. Guests filter the Dinners page by these."
+      >
+        <Input
+          value={f.categories}
+          onChange={(e) => set({ categories: e.target.value })}
+          placeholder="Date night, Family"
+        />
+      </Field>
       <Field label="Note" hint="Doors, dress code, anything else.">
         <Textarea value={f.note} onChange={(e) => set({ note: e.target.value })} />
       </Field>

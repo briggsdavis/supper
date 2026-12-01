@@ -37,6 +37,7 @@ function Form({ title }: { title: Title | null }) {
     kind: title?.kind ?? ("movie" as const),
     year: title?.year ? String(title.year) : "",
     synopsis: title?.synopsis ?? "",
+    experience: title?.experience ?? "",
   })
   const [poster, setPoster] = useState<{ id?: Id<"_storage">; url: string | null }>({
     id: title?.posterId,
@@ -78,6 +79,7 @@ function Form({ title }: { title: Title | null }) {
               kind: f.kind,
               year: f.year ? Number(f.year) : undefined,
               synopsis: f.synopsis,
+              experience: f.experience,
               posterId: poster.id,
             })
             navigate(`/admin/movies/${id}`, { replace: true })
@@ -113,7 +115,13 @@ function Form({ title }: { title: Title | null }) {
             required
           />
         </Field>
-        <Field label="Poster" hint="2:3 works best.">
+        <Field
+          label="Experience"
+          hint="A paragraph on what the night feels like. Shown on the movie page."
+        >
+          <Textarea value={f.experience} onChange={(e) => set({ experience: e.target.value })} />
+        </Field>
+        <Field label="Poster" hint="4:5 works best.">
           <Input
             type="file"
             accept="image/*"

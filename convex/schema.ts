@@ -34,7 +34,7 @@ export default defineSchema({
     imageId: v.optional(v.id("_storage")),
   }).index("by_active", ["active"]),
   popupSignups: defineTable({
-    popupId: v.id("popups"),
+    popupId: v.optional(v.id("popups")),
     popupTitle: v.string(),
     email: v.string(),
   }).index("by_popupId_and_email", ["popupId", "email"]),
@@ -44,6 +44,7 @@ export default defineSchema({
     firstName: v.optional(v.string()),
     lastName: v.optional(v.string()),
     alerts: v.optional(v.boolean()),
+    likedTitles: v.optional(v.array(v.id("titles"))),
   }).index("by_alerts", ["alerts"]),
 
   titles: defineTable({
@@ -52,6 +53,7 @@ export default defineSchema({
     kind: vKind,
     year: v.optional(v.number()),
     synopsis: v.string(),
+    experience: v.optional(v.string()),
     posterId: v.optional(v.id("_storage")),
   })
     .index("by_slug", ["slug"])
@@ -90,6 +92,7 @@ export default defineSchema({
     sold: v.number(),
     menu: v.array(vCourse),
     note: v.optional(v.string()),
+    categories: v.optional(v.array(v.string())),
     published: v.boolean(),
   })
     .index("by_slug", ["slug"])

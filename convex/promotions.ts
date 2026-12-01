@@ -218,6 +218,25 @@ export const signup = mutation({
   },
 })
 
+export const NEWSLETTER = "Footer newsletter"
+
+export const newsletter = mutation({
+  args: { email: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const email = args.email.trim().toLowerCase()
+    if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+      throw new ConvexError("Enter a valid email address.")
+    }
+    const existing = await ctx.db
+      .query("popupSignups")
+      .withIndex("by_popupId_and_email", (q) => q.eq("popupId", undefined).eq("email", email))
+      .unique()
+    if (!existing) await ctx.db.insert("popupSignups", { email, popupTitle: NEWSLETTER })
+    return null
+  },
+})
+
 export const listSignups = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {

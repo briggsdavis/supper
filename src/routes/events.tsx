@@ -1,4 +1,5 @@
 import { useQuery } from "convex/react"
+import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
 import EventCard from "../components/event-card.tsx"
 import { Empty, Heading, Loading, Page } from "../components/ui.tsx"
@@ -6,17 +7,50 @@ import { TODAY } from "../lib.ts"
 
 export default function Events() {
   const events = useQuery(api.events.upcoming, { after: TODAY })
+  const [params, setParams] = useSearchParams()
+  const category = params.get("category") ?? ""
+
+  const categories = events
+    ? [...new Set(events.flatMap((e) => e.categories ?? []))].sort((a, b) => a.localeCompare(b))
+    : []
+  const shown = events?.filter((e) => !category || e.categories?.includes(category))
+  const pick = (value: string) =>
+    setParams(value ? { category: value } : {}, { replace: true, preventScrollReset: true })
+
   return (
     <Page wide>
-      <Heading>Dinners</Heading>
+      <Heading className="font-black tracking-tight uppercase">Dinners</Heading>
+      {categories.length > 0 && (
+        <div role="group" aria-label="Filter by category" className="mt-8 flex flex-wrap gap-2">
+          {["", ...categories].map((c) => (
+            <button
+              key={c || "all"}
+              type="button"
+              aria-pressed={category === c}
+              onClick={() => pick(c)}
+              className={`rounded-full border px-4 py-2 text-xs transition ${
+                category === c
+                  ? "border-paper bg-paper text-neutral-950"
+                  : "border-white/15 text-paper hover:border-white/40"
+              }`}
+            >
+              {c || "All"}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-10">
-        {events === undefined ? (
+        {shown === undefined ? (
           <Loading />
-        ) : events.length === 0 ? (
-          <Empty>No dinners on the calendar yet. Check back soon.</Empty>
+        ) : shown.length === 0 ? (
+          <Empty>
+            {category
+              ? "No dinners in that category right now."
+              : "No dinners on the calendar yet. Check back soon."}
+          </Empty>
         ) : (
           <div className="grid gap-x-12 gap-y-12 lg:grid-cols-2">
-            {events.map((e) => (
+            {shown.map((e) => (
               <EventCard key={e._id} event={e} />
             ))}
           </div>

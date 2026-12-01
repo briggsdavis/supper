@@ -18,7 +18,10 @@ function WithCode({ emailCode }: { emailCode: string }) {
   if (state.status === "complete") {
     const next = sessionStorage.getItem(NEXT_KEY) ?? "/account"
     sessionStorage.removeItem(NEXT_KEY)
-    return <Navigate to={next.startsWith("/") ? next : "/account"} replace />
+    const target = next.startsWith("/") ? next : "/account"
+    // First sign-in asks for movie preferences; the page skips itself once they're set.
+    if (/^\/admin(?:[/?#]|$)/i.test(target)) return <Navigate to={target} replace />
+    return <Navigate to={`/preferences?onboarding&next=${encodeURIComponent(target)}`} replace />
   }
   const err = state.userError
   switch (err.error) {
