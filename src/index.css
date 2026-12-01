@@ -342,74 +342,46 @@ html.supper-intro .supper-site {
   border: 1px solid var(--color-line);
 }
 
-/* Click splash (chrome-splash.tsx). */
-.supper-splash {
+/* Custom cursor (chrome-cursor.tsx): only on devices with a fine, hovering pointer. */
+html.supper-cursor-on,
+html.supper-cursor-on * {
+  cursor: none !important;
+}
+
+.supper-cursor,
+.supper-cursor-tail {
   position: fixed;
-  z-index: 100;
-  width: 0;
-  height: 0;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
   pointer-events: none;
-  mix-blend-mode: screen;
+  will-change: transform, opacity;
 }
 
-.supper-splash-ring,
-.supper-splash-drop {
-  position: absolute;
+.supper-cursor {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: -0.375rem 0 0 -0.375rem;
   border-radius: 9999px;
-  background: conic-gradient(
-    from var(--spin, 0deg),
-    #f4efe6,
-    #2f6bff,
-    #0b0f1a,
-    #ff8a2a,
-    #fff7e8,
-    #3fa0ff,
-    #f4efe6
+  background:
+    radial-gradient(circle at 34% 30%, #fff 0 12%, transparent 30%),
+    conic-gradient(from 200deg, #e9eef7, #6f86b0, #1a2233, #c98a4a, #f4efe6, #4d79c9, #e9eef7);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.18),
+    0 0 0.5rem rgb(140 180 255 / 0.35);
+  transition: opacity 0.25s ease;
+}
+
+.supper-cursor-tail {
+  height: 0.3rem;
+  margin-top: -0.15rem;
+  border-radius: 9999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(
+    90deg,
+    rgb(244 239 230 / 0.55),
+    rgb(120 160 255 / 0.25) 45%,
+    transparent
   );
-  box-shadow: 0 0 0.8rem rgb(140 180 255 / 0.55);
-}
-
-.supper-splash-ring {
-  left: -1.75rem;
-  top: -1.75rem;
-  width: 3.5rem;
-  height: 3.5rem;
-  mask: radial-gradient(circle, transparent 50%, #000 54%, #000 68%, transparent 72%);
-  animation: supper-splash-ring 620ms var(--ease-site) both;
-}
-
-.supper-splash-drop {
-  left: calc(var(--size) / -2);
-  top: calc(var(--size) / -2);
-  width: var(--size);
-  height: var(--size);
-  animation: supper-splash-drop 640ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-@keyframes supper-splash-ring {
-  from {
-    opacity: 1;
-    transform: scale(0.2) rotate(0deg);
-  }
-  45% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.25) rotate(90deg);
-  }
-}
-
-@keyframes supper-splash-drop {
-  from {
-    opacity: 1;
-    transform: translate(0, 0) scale(1);
-  }
-  70% {
-    opacity: 0.9;
-  }
-  to {
-    opacity: 0;
-    transform: translate(var(--dx), calc(var(--dy) + 0.5rem)) scale(0.3);
-  }
+  filter: blur(0.5px);
 }

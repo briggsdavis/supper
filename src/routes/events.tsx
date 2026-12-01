@@ -18,7 +18,7 @@ export default function Events() {
     setParams(value ? { category: value } : {}, { replace: true, preventScrollReset: true })
 
   return (
-    <Page wide>
+    <Page className="max-w-none px-[max(7vw,1.875rem)] max-sm:px-6.25">
       <Heading className="font-black tracking-tight uppercase">Dinners</Heading>
       {categories.length > 0 && (
         <div role="group" aria-label="Filter by category" className="mt-8 flex flex-wrap gap-2">
@@ -51,7 +51,7 @@ export default function Events() {
         ) : (
           <div
             key={category}
-            className="grid grid-cols-2 gap-x-6 gap-y-8 motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] max-sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4"
+            className="grid grid-cols-4 gap-4 motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] max-md:grid-cols-2 max-md:gap-3"
           >
             {shown.map((e) => (
               <EventCard key={e._id} event={e} />

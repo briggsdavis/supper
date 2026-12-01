@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
-import ChromeSplash from "./components/chrome-splash.tsx"
+import ChromeCursor from "./components/chrome-cursor.tsx"
 import { Brand, SiteFooter } from "./components/marketing.tsx"
 import { pill, PillFace, RollText } from "./components/pill.tsx"
 import { AnnouncementBar, SitePopup } from "./components/site-promotions.tsx"
@@ -82,7 +82,7 @@ export default function App() {
         {publicPage && <SiteFooter />}
         {promotions?.popup && <SitePopup key={promotions.popup._id} popup={promotions.popup} />}
         <ScrollRestoration />
-        <ChromeSplash />
+        <ChromeCursor />
       </div>
     </>
   )

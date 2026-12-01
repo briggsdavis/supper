@@ -110,15 +110,15 @@ export function SiteFooter() {
       </div>
       <footer
         data-route-root
-        className={`${section} relative isolate grid min-h-[34rem] grid-rows-[1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-10 pb-7 text-paper max-sm:min-h-[32rem] max-sm:pt-8 max-sm:pb-5.5`}
+        className={`${section} relative isolate grid min-h-[46rem] grid-rows-[1fr_auto] items-center overflow-hidden bg-[linear-gradient(180deg,transparent,#ffffff04_65%,#ffffff06)] pt-16 pb-9 text-paper max-sm:min-h-[38rem] max-sm:pt-12 max-sm:pb-5.5`}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-[max(7vw,1.875rem)] -z-1 h-[min(34rem,80%)] w-[min(28rem,40vw)] -translate-y-1/2 max-sm:top-[8%] max-sm:right-0 max-sm:h-[60vw] max-sm:w-[50vw] max-sm:translate-y-0 max-sm:opacity-50"
+          className="pointer-events-none absolute top-1/2 right-[max(7vw,1.875rem)] -z-1 h-[min(40.8rem,96%)] w-[min(33.6rem,48vw)] -translate-y-1/2 max-sm:top-[8%] max-sm:right-0 max-sm:h-[72vw] max-sm:w-[60vw] max-sm:translate-y-0 max-sm:opacity-50"
         >
           <ChromeCanvas create={createMetalMark} className="h-full w-full" />
         </div>
-        <Reveal className="relative py-16 max-sm:py-12">
+        <Reveal className="relative py-24 max-sm:py-16">
           <h2 className={`${sectionTitle} mb-6.5 text-5xl md:text-6xl lg:text-7xl`}>
             Make tonight
             <br /> a <em>little</em> more cinematic.

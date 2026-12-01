@@ -20,7 +20,7 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
         className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
       >
         {(imageStyle) => (
-          <div className="relative aspect-4/5 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000] transition-shadow duration-700 group-hover:shadow-[0_2.5rem_4rem_-1rem_#000]">
+          <div className="relative aspect-9/16 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000] transition-shadow duration-700 group-hover:shadow-[0_2.5rem_4rem_-1rem_#000]">
             {poster ? (
               <img
                 src={poster}
@@ -31,7 +31,7 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
             ) : (
               <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_top,#26232a,#0c0b0d)]" />
             )}
-            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/75 to-transparent px-4 pt-20 pb-4">
+            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent px-4 pt-16 pb-4">
               {event.categories && event.categories.length > 0 && (
                 <p className="mb-2 flex flex-wrap gap-1">
                   {event.categories.map((c) => (
