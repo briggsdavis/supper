@@ -54,7 +54,7 @@ export default function Popups() {
           to={`${path}/${popup._id}`}
           title={popup.title}
           description={layoutLabels[popup.layout]}
-          color={popup.backgroundColor}
+          color="#050505"
           active={popup.active}
         />
       ))}
@@ -79,7 +79,7 @@ function PopupForm({ popup }: { popup: Popup | null }) {
   const [fields, setFields] = useState({
     title: popup?.title ?? "",
     text: popup?.text ?? "",
-    backgroundColor: popup?.backgroundColor ?? "#171717",
+    backgroundColor: "#050505",
     textColor: popup?.textColor ?? "#f4efe6",
     layout: popup?.layout ?? "none",
     captureEmail: popup?.captureEmail ?? false,
@@ -157,18 +157,12 @@ function PopupForm({ popup }: { popup: Popup | null }) {
       <Field label="Text">
         <Textarea value={fields.text} onChange={(event) => update({ text: event.target.value })} />
       </Field>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ColorField
-          label="Background color"
-          value={fields.backgroundColor}
-          onChange={(backgroundColor) => update({ backgroundColor })}
-        />
-        <ColorField
-          label="Text color"
-          value={fields.textColor}
-          onChange={(textColor) => update({ textColor })}
-        />
-      </div>
+      {/* Popups always use the site black background; the button is the site's chrome pill. */}
+      <ColorField
+        label="Text color"
+        value={fields.textColor}
+        onChange={(textColor) => update({ textColor })}
+      />
       <Field label="Image layout">
         <Select
           value={fields.layout}
@@ -256,11 +250,6 @@ function PopupForm({ popup }: { popup: Popup | null }) {
               placeholder="/dinners or https://example.com"
             />
           </Field>
-          <ColorField
-            label="Button color"
-            value={button.color}
-            onChange={(color) => setButton({ ...button, color })}
-          />
         </div>
       )}
       <PromotionActive checked={fields.active} onChange={(active) => update({ active })} />

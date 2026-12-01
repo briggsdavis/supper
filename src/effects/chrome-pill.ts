@@ -186,8 +186,8 @@ function createEngine() {
       const aspect = w / h
       gl.viewport(0, 0, w, h)
       gl.uniform2f(U.res, w, h)
-      // Leave room for the lean and perspective so the edges never clip.
-      gl.uniform2f(U.half, aspect * 0.95 - 0.1, 0.82)
+      // A small fixed margin (about 3% of the height) so the pill lines up with the button edges.
+      gl.uniform2f(U.half, aspect - 0.14, 0.82)
       gl.uniform1f(U.seed, item.seed)
       gl.uniform1f(U.hover, item.hover)
       gl.uniform1f(U.time, time)

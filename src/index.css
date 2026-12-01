@@ -348,12 +348,25 @@ html.supper-cursor-on * {
   cursor: none !important;
 }
 
+.supper-cursor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+
 .supper-cursor,
 .supper-cursor-tail {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
-  z-index: 2147483647;
   pointer-events: none;
   will-change: transform, opacity;
 }
@@ -377,11 +390,6 @@ html.supper-cursor-on * {
   margin-top: -0.15rem;
   border-radius: 9999px;
   transform-origin: 0 50%;
-  background: linear-gradient(
-    90deg,
-    rgb(244 239 230 / 0.55),
-    rgb(120 160 255 / 0.25) 45%,
-    transparent
-  );
+  background: linear-gradient(90deg, rgb(244 239 230 / 0.6), rgb(150 185 255 / 0.5));
   filter: blur(0.5px);
 }

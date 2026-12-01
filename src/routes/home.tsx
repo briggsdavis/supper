@@ -124,7 +124,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <div className="relative z-10 flex min-h-svh flex-col justify-end px-[max(6.1vw,1.25rem)] pt-24 pb-14 max-md:px-3 max-md:pt-28">
+        <div className="relative z-10 flex min-h-svh flex-col justify-end px-[max(6.1vw,1.25rem)] pt-24 pb-[max(7rem,15svh)] max-md:px-3 max-md:pt-28 max-md:pb-16">
           <NowPlayingCarousel className="mb-6 self-start max-md:mb-5" />
           <h1 id="hero-title">
             <span className="sr-only">Scenes &amp; Supper</span>

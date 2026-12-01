@@ -13,6 +13,7 @@ import {
 import { Link } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { errorText } from "../lib.ts"
+import { pill, PillFace } from "./pill.tsx"
 
 type Promotions = FunctionReturnType<typeof api.promotions.current>
 type Popup = NonNullable<Promotions["popup"]>
@@ -35,6 +36,25 @@ function markPopupShown() {
     // Keep the in-memory flag when storage is unavailable.
   }
 }
+
+// Runs `then` once the first-visit hero intro (html.supper-intro) has finished, or right away
+// when there is no intro. Returns a cleanup.
+function afterIntro(then: () => void) {
+  const root = document.documentElement
+  if (!root.classList.contains("supper-intro")) {
+    then()
+    return () => {}
+  }
+  const observer = new MutationObserver(() => {
+    if (root.classList.contains("supper-intro")) return
+    observer.disconnect()
+    then()
+  })
+  observer.observe(root, { attributes: true, attributeFilter: ["class"] })
+  return () => observer.disconnect()
+}
+
+const SITE_BLACK = "#050505"
 
 function readableText(hex: string) {
   const channels = (hex.match(/[\da-f]{2}/gi) ?? []).map((pair) => {
@@ -143,13 +163,19 @@ export function AnnouncementBar({
 
 export function SitePopup({ popup }: { popup: Popup }) {
   const [show, setShow] = useState(false)
+  // Wait for the hero intro to finish, then give the page 3 seconds before interrupting.
   useEffect(() => {
     if (wasPopupShown()) return
-    const frame = requestAnimationFrame(() => {
-      if (wasPopupShown()) return
-      setShow(true)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = afterIntro(() => {
+      timer = setTimeout(() => {
+        if (!wasPopupShown()) setShow(true)
+      }, 3000)
     })
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
   }, [])
   return show ? <PopupDialog popup={popup} onClose={() => setShow(false)} /> : null
 }
@@ -192,12 +218,12 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
   return (
     <dialog
       ref={ref}
-      className="supper-popup fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-lg overflow-visible rounded-2xl border border-current/15 p-0 shadow-2xl data-[layout=left]:max-w-2xl data-[layout=right]:max-w-2xl"
+      className="supper-popup fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-5xl overflow-visible rounded-3xl border border-current/15 p-0 shadow-2xl"
       data-layout={imageUrl ? popup.layout : "none"}
       data-closing={closing || undefined}
       aria-labelledby={titleId}
       aria-describedby={popup.text ? descriptionId : undefined}
-      style={{ backgroundColor: popup.backgroundColor, color: popup.textColor }}
+      style={{ backgroundColor: SITE_BLACK, color: popup.textColor }}
       onCancel={(event) => {
         event.preventDefault()
         dismiss()
@@ -217,17 +243,20 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
           onClose()
       }}
     >
-      <button
-        ref={closeButton}
-        aria-label="Close popup"
-        type="button"
-        className="absolute top-3 right-3 z-10 grid size-9 cursor-pointer place-items-center rounded-full border border-current/20 text-[1.5rem]/none hover:opacity-80"
-        style={{ backgroundColor: popup.backgroundColor }}
-        onClick={dismiss}
-      >
-        <X size={18} aria-hidden="true" />
-      </button>
-      <div className="max-h-[min(85dvh,48rem)] overflow-y-auto overscroll-contain rounded-2xl">
+      <div className="absolute top-5 right-5 z-10 max-sm:top-3 max-sm:right-3">
+        <button
+          ref={closeButton}
+          aria-label="Close popup"
+          type="button"
+          className={`${pill} size-14 p-0 max-sm:size-11`}
+          onClick={dismiss}
+        >
+          <PillFace>
+            <X size={22} aria-hidden="true" />
+          </PillFace>
+        </button>
+      </div>
+      <div className="max-h-[min(90dvh,60rem)] overflow-y-auto overscroll-contain rounded-3xl">
         <div
           className={
             imageUrl && popup.layout !== "top" ? "grid sm:grid-cols-[1fr_1.2fr]" : undefined
@@ -239,25 +268,22 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
               alt=""
               className={
                 popup.layout === "top"
-                  ? "max-h-52 w-full object-cover"
-                  : `h-44 w-full object-cover sm:h-full ${popup.layout === "right" ? "sm:col-start-2 sm:row-start-1" : ""}`
+                  ? "max-h-[26rem] w-full object-cover"
+                  : `h-72 w-full object-cover sm:h-full ${popup.layout === "right" ? "sm:col-start-2 sm:row-start-1" : ""}`
               }
             />
           )}
           <div
-            className={`min-w-0 space-y-5 px-6 pt-12 pb-8 sm:px-8 ${imageUrl && popup.layout === "right" ? "sm:col-start-1 sm:row-start-1" : ""}`}
+            className={`min-w-0 space-y-8 px-8 pt-20 pb-14 sm:px-14 ${imageUrl && popup.layout === "right" ? "sm:col-start-1 sm:row-start-1" : ""}`}
           >
             <h2
               id={titleId}
-              className="text-3xl leading-tight font-semibold wrap-break-word sm:text-4xl"
+              className="text-5xl leading-[0.95] font-black tracking-tight wrap-break-word uppercase sm:text-7xl"
             >
               {popup.title}
             </h2>
             {popup.text && (
-              <p
-                id={descriptionId}
-                className="text-base/relaxed wrap-break-word whitespace-pre-line"
-              >
+              <p id={descriptionId} className="text-xl/relaxed wrap-break-word whitespace-pre-line">
                 {popup.text}
               </p>
             )}
@@ -265,14 +291,10 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
             {popup.button && (
               <PromotionLink
                 href={popup.button.link}
-                className="inline-flex min-h-11 max-w-full items-center justify-center rounded-full px-5 py-2.5 text-center text-sm font-semibold wrap-break-word hover:opacity-85"
-                style={{
-                  backgroundColor: popup.button.color,
-                  color: readableText(popup.button.color),
-                }}
+                className={`${pill} min-h-16 px-10 text-sm`}
                 onClick={dismiss}
               >
-                {popup.button.text}
+                <PillFace>{popup.button.text}</PillFace>
               </PromotionLink>
             )}
           </div>
@@ -297,7 +319,7 @@ function PopupSignup({ id }: { id: Popup["_id"] }) {
     )
   return (
     <form
-      className="space-y-2"
+      className="space-y-3"
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
@@ -312,10 +334,10 @@ function PopupSignup({ id }: { id: Popup["_id"] }) {
         }
       }}
     >
-      <label className="block text-sm font-medium" htmlFor="supper-popup-email">
+      <label className="block text-base font-medium" htmlFor="supper-popup-email">
         Email address
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         <input
           id="supper-popup-email"
           type="email"
@@ -324,14 +346,10 @@ function PopupSignup({ id }: { id: Popup["_id"] }) {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="min-h-11 min-w-36 flex-1 rounded-lg border border-current/30 bg-transparent px-3 text-sm"
+          className="min-h-16 min-w-48 flex-1 rounded-full border border-current/30 bg-transparent px-6 text-lg"
         />
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 shrink-0 rounded-full border border-current/30 px-4 text-sm font-semibold hover:opacity-80 disabled:opacity-55"
-        >
-          {busy ? "Saving…" : "Sign up"}
+        <button type="submit" disabled={busy} className={`${pill} min-h-16 shrink-0 px-10 text-sm`}>
+          <PillFace>{busy ? "Saving…" : "Sign up"}</PillFace>
         </button>
       </div>
       {error && (
