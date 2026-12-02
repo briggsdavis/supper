@@ -54,7 +54,9 @@ export default function Recipes() {
 
   return (
     <Page wide className="max-sm:px-4">
-      <Heading chrome className="font-black tracking-tight uppercase">Recipes</Heading>
+      <Heading chrome className="font-black tracking-tight uppercase">
+        Recipes
+      </Heading>
       <p className="mt-4 max-w-xl text-neutral-400">
         Every dish from every dinner. Cook it at home.
       </p>

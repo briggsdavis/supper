@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react"
-import { createChromeHeading, HEADING_BLEED, type HeadingLayout } from "../effects/chrome-heading.ts"
+import {
+  createChromeHeading,
+  HEADING_BLEED,
+  type HeadingLayout,
+} from "../effects/chrome-heading.ts"
 
 const pointer = { x: 0, y: 0, t: -Infinity }
 if (typeof window !== "undefined") {
@@ -36,7 +40,14 @@ function measure(span: HTMLSpanElement) {
   const content = ascent + m.fontBoundingBoxDescent
 
   const range = document.createRange()
-  const raw: { text: string; left: number; baseline: number; right: number; top: number; bottom: number }[] = []
+  const raw: {
+    text: string
+    left: number
+    baseline: number
+    right: number
+    top: number
+    bottom: number
+  }[] = []
   for (const match of node.data.matchAll(/\S+/g)) {
     range.setStart(node, match.index)
     range.setEnd(node, match.index + match[0].length)

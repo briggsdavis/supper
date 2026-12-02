@@ -151,7 +151,17 @@ export function createChromeHeading(canvas: HTMLCanvasElement): ChromeHeadingSce
       gl.activeTexture(gl.TEXTURE2)
       gl.bindTexture(gl.TEXTURE_2D, tex)
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, field.width, field.height, 0, gl.RED, gl.FLOAT, field.data)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.R16F,
+        field.width,
+        field.height,
+        0,
+        gl.RED,
+        gl.FLOAT,
+        field.data,
+      )
       gl.activeTexture(gl.TEXTURE0)
     },
     resize(w, h) {

@@ -259,9 +259,7 @@ function NewsletterSignup() {
         <div className={column}>
           <p className={`${mono} text-paper/60 uppercase`}>Newsletter</p>
           <h3 className={columnTitle}>Straight to your inbox</h3>
-          <p className={columnBody}>
-            New dinners, menus and recipes in your inbox. No spam.
-          </p>
+          <p className={columnBody}>New dinners, menus and recipes in your inbox. No spam.</p>
           {state === "done" ? (
             <p role="status" className="mt-6 text-paper">
               You're on the list.
@@ -315,7 +313,7 @@ function NewsletterSignup() {
           <>
             <div
               aria-hidden="true"
-              className="flex items-center justify-center md:w-20 md:flex-col max-md:gap-3"
+              className="flex items-center justify-center max-md:gap-3 md:w-20 md:flex-col"
             >
               <span className="h-px flex-1 bg-paper/15 md:h-auto md:w-px" />
               <span className={`${mono} py-2 text-paper/50 uppercase`}>or</span>
@@ -323,9 +321,7 @@ function NewsletterSignup() {
             </div>
             <div className={column}>
               <p className={`${mono} text-paper/60 uppercase`}>Dinner alerts</p>
-              <h3 className={columnTitle}>
-                Save a seat for the next one
-              </h3>
+              <h3 className={columnTitle}>Save a seat for the next one</h3>
               <p className={columnBody}>
                 Make an account and we'll email you when new dinners open.
               </p>
