@@ -1,10 +1,44 @@
 import { useEffect } from "react"
 
 const INTERACTIVE = "a, button, [role='button'], input, select, textarea, label, summary"
-const TRAIL = 12 // positions kept for the streak; the streak follows the actual path, curves included
+const NODES = 14 // points in the liquid body; the head leads and each one chases the one ahead
+const RADIUS = 6
 
-// A small chrome dot in place of the system cursor. It stretches along its direction of travel
-// and leaves a faint streak along the path it took, then settles back to a round dot.
+type Node = { x: number; y: number }
+
+// Smooth closed outline through the left edge, round the tail, back up the right edge and round
+// the head, drawn with quadratic curves through midpoints so the body reads as one liquid drop.
+function outline(ctx: CanvasRenderingContext2D, nodes: Node[], radii: number[]) {
+  const left: Node[] = []
+  const right: Node[] = []
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[Math.max(0, i - 1)]
+    const b = nodes[Math.min(nodes.length - 1, i + 1)]
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    const len = Math.hypot(dx, dy) || 1
+    dx /= len
+    dy /= len
+    const r = radii[i]
+    left.push({ x: nodes[i].x - dy * r, y: nodes[i].y + dx * r })
+    right.push({ x: nodes[i].x + dy * r, y: nodes[i].y - dx * r })
+  }
+  const ring = [...left, ...right.reverse()]
+  ctx.beginPath()
+  const first = ring[0]
+  const last = ring[ring.length - 1]
+  ctx.moveTo((first.x + last.x) / 2, (first.y + last.y) / 2)
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]
+    const q = ring[(i + 1) % ring.length]
+    ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2)
+  }
+  ctx.closePath()
+}
+
+// A chrome drop in place of the system cursor. The head springs after the pointer with a little
+// overshoot and the body follows it like liquid, so fast moves pull it into a tapered streak that
+// melts back into a round drop when the pointer stops.
 export default function ChromeCursor() {
   useEffect(() => {
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)")
@@ -12,24 +46,16 @@ export default function ChromeCursor() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)")
     const root = document.documentElement
 
-    // One layer holds the dot and streak. It's a popover so it can sit in the top layer, above
-    // modal dialogs (the site popup) as well as the page.
+    // It's a popover so it can sit in the top layer, above modal dialogs as well as the page.
     const layer = document.createElement("div")
     layer.className = "supper-cursor-layer"
     layer.setAttribute("aria-hidden", "true")
     const canPopover = "showPopover" in layer
     if (canPopover) layer.popover = "manual"
-    const segments = Array.from({ length: TRAIL - 1 }, () => {
-      const seg = document.createElement("div")
-      seg.className = "supper-cursor-tail"
-      seg.style.opacity = "0"
-      layer.append(seg)
-      return seg
-    })
-    const dot = document.createElement("div")
-    dot.className = "supper-cursor"
-    dot.style.opacity = "0"
-    layer.append(dot)
+    const canvas = document.createElement("canvas")
+    canvas.className = "supper-cursor-canvas"
+    layer.append(canvas)
+    const ctx = canvas.getContext("2d")!
     document.body.append(layer)
     const raise = () => {
       if (!canPopover) return
@@ -39,6 +65,14 @@ export default function ChromeCursor() {
     raise()
     root.classList.add("supper-cursor-on")
 
+    let dpr = 1
+    const size = () => {
+      dpr = Math.min(devicePixelRatio, 2)
+      canvas.width = Math.round(innerWidth * dpr)
+      canvas.height = Math.round(innerHeight * dpr)
+      wake()
+    }
+
     // Re-raise above any dialog that opens later, so the cursor never hides behind it.
     const dialogs = new MutationObserver((records) => {
       if (records.some((r) => r.target instanceof HTMLDialogElement && r.target.open)) raise()
@@ -46,14 +80,14 @@ export default function ChromeCursor() {
     dialogs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] })
 
     const target = { x: -100, y: -100 }
-    const pos = { x: -100, y: -100 }
-    const trail: { x: number; y: number }[] = []
+    const velocity = { x: 0, y: 0 }
+    const nodes: Node[] = Array.from({ length: NODES }, () => ({ x: -100, y: -100 }))
     let shown = false
     let hot = false
     let grow = 1
     let raf = 0
 
-    const wake = () => {
+    function wake() {
       if (!raf) raf = requestAnimationFrame(frame)
     }
     const onMove = (event: PointerEvent) => {
@@ -61,72 +95,117 @@ export default function ChromeCursor() {
       target.x = event.clientX
       target.y = event.clientY
       if (!shown) {
-        pos.x = target.x
-        pos.y = target.y
-        trail.length = 0
+        for (const n of nodes) {
+          n.x = target.x
+          n.y = target.y
+        }
+        velocity.x = velocity.y = 0
         shown = true
-        dot.style.opacity = "1"
       }
       hot = !!(event.target as Element | null)?.closest?.(INTERACTIVE)
       wake()
     }
     const onLeave = () => {
       shown = false
-      dot.style.opacity = "0"
-      for (const seg of segments) seg.style.opacity = "0"
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
     }
 
     function frame() {
       raf = 0
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
       if (!shown) return
       const calm = still.matches
-      const px = pos.x
-      const py = pos.y
-      pos.x += (target.x - pos.x) * (calm ? 1 : 0.42)
-      pos.y += (target.y - pos.y) * (calm ? 1 : 0.42)
+      const head = nodes[0]
 
-      const vx = pos.x - px
-      const vy = pos.y - py
-      const speed = calm ? 0 : Math.hypot(vx, vy)
-      const stretch = 1 + Math.min(speed * 0.045, 1.1)
-      grow += ((hot ? 1.7 : 1) - grow) * 0.2
-      dot.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) rotate(${Math.atan2(vy, vx)}rad) scale(${(stretch * grow).toFixed(3)}, ${(grow / Math.sqrt(stretch)).toFixed(3)})`
-
-      // Streak: the last few positions, drawn as short tapered segments that fade with age.
-      trail.unshift({ x: pos.x, y: pos.y })
-      if (trail.length > TRAIL) trail.length = TRAIL
-      let moving = false
-      for (let i = 0; i < segments.length; i++) {
-        const seg = segments[i]
-        const a = trail[i]
-        const b = trail[i + 1]
-        const length = !calm && a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
-        if (length < 0.6) {
-          seg.style.opacity = "0"
-          continue
+      if (calm) {
+        for (const n of nodes) {
+          n.x = target.x
+          n.y = target.y
         }
-        moving = true
-        const age = i / segments.length
-        seg.style.opacity = (Math.min(1, length / 10) * 0.7 * (1 - age)).toFixed(3)
-        seg.style.width = `${(length + 1).toFixed(1)}px`
-        seg.style.transform = `translate3d(${a.x}px, ${a.y}px, 0) rotate(${Math.atan2(b.y - a.y, b.x - a.x)}rad) scaleY(${(1 - age * 0.8).toFixed(3)})`
+      } else {
+        // Underdamped spring on the head gives a soft overshoot; the body trails with easing
+        // that loosens towards the tail, so the streak bends with the path and then catches up.
+        velocity.x = (velocity.x + (target.x - head.x) * 0.22) * 0.68
+        velocity.y = (velocity.y + (target.y - head.y) * 0.22) * 0.68
+        head.x += velocity.x
+        head.y += velocity.y
+        for (let i = 1; i < nodes.length; i++) {
+          const ease = 0.5 - (i / nodes.length) * 0.22
+          nodes[i].x += (nodes[i - 1].x - nodes[i].x) * ease
+          nodes[i].y += (nodes[i - 1].y - nodes[i].y) * ease
+        }
       }
+      grow += ((hot ? 1.7 : 1) - grow) * 0.2
+
+      const tail = nodes[nodes.length - 1]
+      const reach = Math.hypot(head.x - tail.x, head.y - tail.y)
+      const speed = Math.hypot(velocity.x, velocity.y)
+      // The head swells a touch with speed, like a drop being flung, and the body thins behind it.
+      const r0 = RADIUS * grow * (1 + Math.min(speed * 0.01, 0.25))
+      const radii = nodes.map((_, i) => {
+        const t = i / (nodes.length - 1)
+        return Math.max(0.35, r0 * (1 - t) ** 1.35)
+      })
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      if (reach < 0.5) {
+        ctx.beginPath()
+        ctx.arc(head.x, head.y, r0, 0, Math.PI * 2)
+      } else {
+        outline(ctx, nodes, radii)
+      }
+      const fill = ctx.createLinearGradient(head.x, head.y, tail.x + 0.01, tail.y)
+      fill.addColorStop(0, "#f4efe6")
+      fill.addColorStop(0.18, "#9fb6dd")
+      fill.addColorStop(0.45, "#c98a4a")
+      fill.addColorStop(1, "rgba(77, 121, 201, 0)")
+      ctx.shadowColor = "rgba(140, 180, 255, 0.35)"
+      ctx.shadowBlur = 8
+      ctx.fillStyle = fill
+      ctx.fill()
+      ctx.shadowBlur = 0
+
+      // Chrome head: a dark-to-light body with a specular glint, drawn over the front of the drop.
+      const g = ctx.createRadialGradient(
+        head.x - r0 * 0.35,
+        head.y - r0 * 0.4,
+        r0 * 0.05,
+        head.x,
+        head.y,
+        r0,
+      )
+      g.addColorStop(0, "#ffffff")
+      g.addColorStop(0.3, "#e9eef7")
+      g.addColorStop(0.62, "#6f86b0")
+      g.addColorStop(0.85, "#1a2233")
+      g.addColorStop(1, "#c98a4a")
+      ctx.beginPath()
+      ctx.arc(head.x, head.y, r0, 0, Math.PI * 2)
+      ctx.fillStyle = g
+      ctx.fill()
+      ctx.lineWidth = 1
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.18)"
+      ctx.stroke()
 
       const settled =
-        !moving &&
-        Math.abs(target.x - pos.x) < 0.1 &&
-        Math.abs(target.y - pos.y) < 0.1 &&
+        reach < 0.1 &&
+        speed < 0.02 &&
+        Math.abs(target.x - head.x) < 0.1 &&
+        Math.abs(target.y - head.y) < 0.1 &&
         Math.abs((hot ? 1.7 : 1) - grow) < 0.005
-      if (settled) trail.length = 0
-      else raf = requestAnimationFrame(frame)
+      if (!settled) raf = requestAnimationFrame(frame)
     }
 
+    size()
+    window.addEventListener("resize", size)
     window.addEventListener("pointermove", onMove, { passive: true })
     document.addEventListener("pointerleave", onLeave)
     window.addEventListener("blur", onLeave)
     return () => {
       cancelAnimationFrame(raf)
       dialogs.disconnect()
+      window.removeEventListener("resize", size)
       window.removeEventListener("pointermove", onMove)
       document.removeEventListener("pointerleave", onLeave)
       window.removeEventListener("blur", onLeave)

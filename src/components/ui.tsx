@@ -7,6 +7,7 @@ import type {
   TextareaHTMLAttributes,
 } from "react"
 import { Link, type LinkProps } from "react-router"
+import ChromeHeading from "./chrome-heading.tsx"
 import { pill, PillFace } from "./pill.tsx"
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ")
@@ -113,7 +114,22 @@ export function Page({
   )
 }
 
-export function Heading({ children, className }: { children: ReactNode; className?: string }) {
+export function Heading({
+  children,
+  className,
+  chrome,
+}: {
+  children: ReactNode
+  className?: string
+  chrome?: boolean
+}) {
+  if (chrome && typeof children === "string")
+    return (
+      <ChromeHeading
+        text={children}
+        className={cx("font-display text-[4.5rem] leading-none text-paper md:text-[5.625rem]", className)}
+      />
+    )
   return (
     <h1 className={cx("font-display text-5xl leading-none text-paper md:text-6xl", className)}>
       {children}

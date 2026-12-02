@@ -6,6 +6,7 @@ import { api } from "../../convex/_generated/api"
 import { createChromeCutlery } from "../effects/chrome-cutlery.ts"
 import { createMetalMark } from "../effects/metal-mark.ts"
 import { errorText } from "../lib.ts"
+import { useMe } from "./auth.tsx"
 import ChromeCanvas from "./chrome-canvas.tsx"
 import { pill, PillFace } from "./pill.tsx"
 
@@ -225,16 +226,24 @@ function FooterEmail() {
   )
 }
 
+// The two halves of the Supper List box share one structure so they sit symmetrically.
+const column = "flex flex-col items-center px-4 text-center max-sm:px-0"
+const columnTitle = "mt-2 text-xl leading-tight font-semibold tracking-[-0.02em] text-paper"
+const columnBody = "mt-2 mb-6 max-w-sm text-base text-neutral-300"
+
 function NewsletterSignup() {
   const subscribe = useMutation(api.promotions.newsletter)
+  const { me } = useMe()
   const [email, setEmail] = useState("")
   const [state, setState] = useState<"idle" | "busy" | "done">("idle")
   const [error, setError] = useState<string | null>(null)
+  // Signed-in guests already get dinner alerts, so they only see the newsletter half.
+  const both = me === null
 
   return (
     <section
       aria-labelledby="newsletter-title"
-      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#050505cc)] px-6 py-14 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:px-5 max-sm:py-10"
+      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#050505cc)] px-6 pt-14 pb-6 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:px-4 max-sm:pt-10 max-sm:pb-4"
     >
       <p className={`${mono} mb-4 text-paper/70 uppercase`}>The Supper List</p>
       <h2
@@ -243,56 +252,90 @@ function NewsletterSignup() {
       >
         Get the <em>next</em> reel first.
       </h2>
-      <p className="mx-auto mt-4 max-w-md text-base text-neutral-300">
-        New dinners, menus and recipes in your inbox. No spam.
-      </p>
-      {state === "done" ? (
-        <p role="status" className="mt-6 text-paper">
-          You're on the list.
-        </p>
-      ) : (
-        <form
-          className="mx-auto mt-8 flex max-w-xl gap-2.5 max-sm:flex-col"
-          onSubmit={async (event) => {
-            event.preventDefault()
-            setState("busy")
-            setError(null)
-            try {
-              await subscribe({ email })
-              setState("done")
-            } catch (err) {
-              setError(errorText(err))
-              setState("idle")
-            }
-          }}
-        >
-          <label htmlFor="newsletter-email" className="sr-only">
-            Email address
-          </label>
-          <input
-            id="newsletter-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            className="min-h-14 flex-1 rounded-full border border-paper/30 bg-[#151515] px-6 text-base text-paper outline-none placeholder:text-neutral-600 focus:border-paper"
-          />
-          <button
-            type="submit"
-            disabled={state === "busy"}
-            className={`${solidButton} min-h-14 px-8 text-sm`}
-          >
-            <PillFace>{state === "busy" ? "Signing up…" : "Sign up"}</PillFace>
-          </button>
-        </form>
-      )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-300">
-          {error}
-        </p>
-      )}
+
+      <div
+        className={`mx-auto mt-12 grid gap-6 max-sm:mt-9 ${both ? "max-w-4xl md:grid-cols-[1fr_auto_1fr] md:gap-0" : "max-w-md"}`}
+      >
+        <div className={column}>
+          <p className={`${mono} text-paper/60 uppercase`}>Newsletter</p>
+          <h3 className={columnTitle}>Straight to your inbox</h3>
+          <p className={columnBody}>
+            New dinners, menus and recipes in your inbox. No spam.
+          </p>
+          {state === "done" ? (
+            <p role="status" className="mt-6 text-paper">
+              You're on the list.
+            </p>
+          ) : (
+            <form
+              className="mt-auto flex w-full max-w-sm flex-col items-center gap-3"
+              onSubmit={async (event) => {
+                event.preventDefault()
+                setState("busy")
+                setError(null)
+                try {
+                  await subscribe({ email })
+                  setState("done")
+                } catch (err) {
+                  setError(errorText(err))
+                  setState("idle")
+                }
+              }}
+            >
+              <label htmlFor="newsletter-email" className="sr-only">
+                Email address
+              </label>
+              <input
+                id="newsletter-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                className="min-h-12 w-full rounded-full border border-paper/30 bg-[#151515] px-5 text-base text-paper outline-none placeholder:text-neutral-600 focus:border-paper"
+              />
+              <button
+                type="submit"
+                disabled={state === "busy"}
+                className={`${solidButton} min-h-12 px-8 text-sm`}
+              >
+                <PillFace>{state === "busy" ? "Signing up…" : "Sign up"}</PillFace>
+              </button>
+            </form>
+          )}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-red-300">
+              {error}
+            </p>
+          )}
+        </div>
+
+        {both && (
+          <>
+            <div
+              aria-hidden="true"
+              className="flex items-center justify-center md:w-20 md:flex-col max-md:gap-3"
+            >
+              <span className="h-px flex-1 bg-paper/15 md:h-auto md:w-px" />
+              <span className={`${mono} py-2 text-paper/50 uppercase`}>or</span>
+              <span className="h-px flex-1 bg-paper/15 md:h-auto md:w-px" />
+            </div>
+            <div className={column}>
+              <p className={`${mono} text-paper/60 uppercase`}>Dinner alerts</p>
+              <h3 className={columnTitle}>
+                Save a seat for the next one
+              </h3>
+              <p className={columnBody}>
+                Make an account and we'll email you when new dinners open.
+              </p>
+              <Link to="/sign-in" className={`${pill} mt-auto min-h-12 px-8 text-sm`}>
+                <PillFace>Get alerts</PillFace>
+              </Link>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   )
 }

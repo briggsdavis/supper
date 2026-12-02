@@ -102,7 +102,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
 
   useEffect(() => {
     if (count < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const id = setInterval(() => setActive((a) => (a + 1) % count), 4200)
+    const id = setInterval(() => setActive((a) => (a + 1) % count), 4000)
     return () => clearInterval(id)
   }, [count, paused])
 
@@ -116,7 +116,8 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
       className={`flex flex-col items-start max-md:pl-[calc(min(32svh,18rem)*0.14)] ${className}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      // Only keyboard focus pauses; a clicked card keeps focus and would otherwise stall it.
+      onFocus={(event) => setPaused(event.target.matches(":focus-visible"))}
       onBlur={() => setPaused(false)}
     >
       <h2

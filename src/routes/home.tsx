@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { useMe } from "../components/auth.tsx"
 import ChromeCanvas from "../components/chrome-canvas.tsx"
 import Faq from "../components/faq.tsx"
 import HomeSections, { HomeIntro, NowPlayingCarousel } from "../components/home-sections.tsx"
-import { ButtonLink, Page } from "../components/ui.tsx"
+import { ButtonLink } from "../components/ui.tsx"
 import { createChromeCutlery } from "../effects/chrome-cutlery.ts"
 import { createIntroChrome } from "../effects/intro-chrome.ts"
 import { usePageMeta } from "../seo.ts"
@@ -129,8 +128,11 @@ export default function Home() {
           <h1 id="hero-title">
             <span className="sr-only">Scenes &amp; Supper</span>
             <img
-              src="/wordmark.png"
+              src="/wordmark-logo.svg"
               alt=""
+              width={1093}
+              height={230}
+              fetchPriority="high"
               className="h-auto w-[min(35.2svh,20.8rem)] max-md:w-[min(27.2svh,15.2rem)]"
             />
           </h1>
@@ -150,25 +152,7 @@ export default function Home() {
       </section>
 
       <HomeSections />
-      <HomeListings />
       <Faq />
     </>
-  )
-}
-
-function HomeListings() {
-  const { me } = useMe()
-
-  if (me) return null
-  return (
-    <Page className="text-center">
-      <h2 className="font-display text-4xl text-paper">Save a seat for the next one</h2>
-      <p className="mx-auto mt-3 max-w-md text-neutral-400">
-        Make an account and we'll email you when new dinners open.
-      </p>
-      <ButtonLink to="/sign-in" className="mt-6">
-        Get alerts
-      </ButtonLink>
-    </Page>
   )
 }

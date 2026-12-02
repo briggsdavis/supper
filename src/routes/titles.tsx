@@ -17,7 +17,7 @@ export default function Titles() {
 
   return (
     <Page wide className="max-sm:px-4">
-      <Heading className="text-center font-black tracking-tight uppercase">Eat the movie</Heading>
+      <Heading chrome className="text-center font-black tracking-tight uppercase">Eat the movie</Heading>
       <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Find a movie or show and cook what's on screen.
       </p>

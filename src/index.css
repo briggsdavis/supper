@@ -362,34 +362,10 @@ html.supper-cursor-on * {
   pointer-events: none;
 }
 
-.supper-cursor,
-.supper-cursor-tail {
+.supper-cursor-canvas {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.supper-cursor {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin: -0.375rem 0 0 -0.375rem;
-  border-radius: 9999px;
-  background:
-    radial-gradient(circle at 34% 30%, #fff 0 12%, transparent 30%),
-    conic-gradient(from 200deg, #e9eef7, #6f86b0, #1a2233, #c98a4a, #f4efe6, #4d79c9, #e9eef7);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.18),
-    0 0 0.5rem rgb(140 180 255 / 0.35);
-  transition: opacity 0.25s ease;
-}
-
-.supper-cursor-tail {
-  height: 0.3rem;
-  margin-top: -0.15rem;
-  border-radius: 9999px;
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, rgb(244 239 230 / 0.6), rgb(150 185 255 / 0.5));
-  filter: blur(0.5px);
 }

@@ -93,7 +93,7 @@ function edt1d(
   }
 }
 
-function edt(grid: Float64Array, width: number, height: number) {
+export function edt(grid: Float64Array, width: number, height: number) {
   const size = Math.max(width, height)
   const f = new Float64Array(size)
   const v = new Uint16Array(size)
@@ -102,7 +102,7 @@ function edt(grid: Float64Array, width: number, height: number) {
   for (let y = 0; y < height; y++) edt1d(grid, y * width, 1, width, f, v, z)
 }
 
-function soften(src: Float32Array, width: number, height: number, stride: number, sigma: number) {
+export function soften(src: Float32Array, width: number, height: number, stride: number, sigma: number) {
   const radius = Math.ceil(sigma * 2.5)
   const kernel = Array.from({ length: radius * 2 + 1 }, (_, i) =>
     Math.exp(-((i - radius) ** 2) / (2 * sigma * sigma)),

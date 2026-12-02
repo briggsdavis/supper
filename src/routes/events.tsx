@@ -24,7 +24,7 @@ export default function Events() {
 
   return (
     <Page className="max-w-none px-[max(7vw,1.875rem)] max-sm:px-6.25">
-      <Heading className="font-black tracking-tight uppercase">Dinners</Heading>
+      <Heading chrome className="font-black tracking-tight uppercase">Dinners</Heading>
       {categories.length > 0 && (
         <div role="group" aria-label="Filter by category" className="mt-8 flex flex-wrap gap-2">
           {["", ...categories].map((c) => (
