@@ -39,6 +39,7 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
   const [f, setF] = useState({
     titleId: event?.titleId ?? titles[0]._id,
     startsAt: event ? toZonedInput(event.startsAt) : "",
+    venue: event?.venue ?? "",
     address: event?.address ?? "",
     price: event ? String(event.priceCents / 100) : "",
     capacity: event ? String(event.capacity) : "",
@@ -65,6 +66,7 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             id: event?._id,
             titleId: f.titleId,
             startsAt: fromZonedInput(f.startsAt),
+            venue: f.venue,
             address: f.address,
             priceCents: Math.round(Number(f.price) * 100),
             capacity: Number(f.capacity),
@@ -105,6 +107,9 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
         />
       </Field>
       <div className="grid gap-6 sm:grid-cols-2">
+        <Field label="Venue" hint="Optional">
+          <Input value={f.venue} onChange={(e) => set({ venue: e.target.value })} />
+        </Field>
         <Field label="Address">
           <Input value={f.address} onChange={(e) => set({ address: e.target.value })} required />
         </Field>

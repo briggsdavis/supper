@@ -78,6 +78,7 @@ export const save = mutation({
     id: v.optional(v.id("events")),
     titleId: v.id("titles"),
     startsAt: v.number(),
+    venue: v.optional(v.string()),
     address: v.string(),
     priceCents: v.number(),
     capacity: v.number(),
@@ -100,19 +101,23 @@ export const save = mutation({
     const sold = old?.sold ?? 0
     if (fields.capacity < sold) throw new ConvexError(`${sold} seats are already sold.`)
     const date = new Date(fields.startsAt).toISOString().slice(0, 10)
-    const slug = await uniqueSlug(
-      (s) =>
-        ctx.db
-          .query("events")
-          .withIndex("by_slug", (q) => q.eq("slug", s))
-          .unique(),
-      `${title.name} ${date}`,
-      id,
-    )
+    const slug =
+      old && (old.published || old.sold > 0)
+        ? old.slug
+        : await uniqueSlug(
+            (s) =>
+              ctx.db
+                .query("events")
+                .withIndex("by_slug", (q) => q.eq("slug", s))
+                .unique(),
+            `${title.name} ${date}`,
+            id,
+          )
     const doc = {
       ...fields,
       slug,
       sold,
+      venue: fields.venue?.trim() || undefined,
       address: fields.address.trim(),
       note: fields.note?.trim() || undefined,
       categories: cleanCategories(fields.categories),

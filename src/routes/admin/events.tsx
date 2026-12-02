@@ -53,6 +53,12 @@ export default function AdminEvents() {
                   </td>
                   <td className="space-x-4 text-right">
                     <Link
+                      to={`/admin/dinners/${e._id}`}
+                      className="text-neutral-400 hover:text-paper"
+                    >
+                      Edit
+                    </Link>
+                    <Link
                       to={`/admin/dinners/${e._id}/guests`}
                       className="text-neutral-400 hover:text-paper"
                     >
