@@ -427,3 +427,83 @@ html.supper-cursor-on * {
 :is(h1, h2, h3, h4, h5, h6) em {
   filter: url(#supper-rgb-rest);
 }
+
+/* Filter chips (course, category, view): a soft resting RGB split, full on the selected one. */
+.supper-chip {
+  filter: url(#supper-rgb-soft);
+}
+.supper-chip[aria-pressed="true"] {
+  filter: url(#supper-rgb-rest);
+}
+
+/* Dropdowns: where the browser supports customizable selects (Chrome/Edge 135+), the open list is
+   a dark rounded panel that fades and slides in and out. Other browsers keep their native list. */
+@supports (appearance: base-select) {
+  .supper-select,
+  .supper-select::picker(select) {
+    appearance: base-select;
+  }
+  .supper-select {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .supper-select::picker-icon {
+    color: var(--color-muted);
+    transition: rotate 0.3s var(--ease-site);
+  }
+  .supper-select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .supper-select::picker(select) {
+    margin-block: 0.4rem;
+    padding: 0.35rem;
+    max-height: min(22rem, 60svh);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    border-radius: 0.9rem;
+    background: #0d0d0d;
+    color: var(--color-paper);
+    box-shadow: 0 1.5rem 3rem -1rem #000;
+    opacity: 0;
+    translate: 0 -0.4rem;
+    transition:
+      opacity 0.22s var(--ease-site),
+      translate 0.22s var(--ease-site),
+      display 0.22s allow-discrete,
+      overlay 0.22s allow-discrete;
+  }
+  .supper-select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    .supper-select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -0.4rem;
+    }
+  }
+  .supper-select option {
+    padding: 0.55rem 0.8rem;
+    border-radius: 0.6rem;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+  }
+  .supper-select option::checkmark {
+    display: none;
+  }
+  .supper-select option:hover,
+  .supper-select option:focus-visible {
+    background: rgb(255 255 255 / 0.08);
+    outline: none;
+  }
+  .supper-select option:checked {
+    background: var(--color-paper);
+    color: #0a0a0a;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .supper-select::picker(select),
+    .supper-select::picker-icon {
+      transition: none;
+    }
+  }
+}

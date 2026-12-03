@@ -77,7 +77,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(FIELD, "appearance-none", className)} {...props} />
+  return <select className={cx(FIELD, "supper-select appearance-none", className)} {...props} />
 }
 
 export function Field({

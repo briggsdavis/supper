@@ -4,9 +4,9 @@ import { PillFace } from "../components/pill.tsx"
 import { usePageMeta } from "../seo.ts"
 
 const label =
-  "grid gap-1.25 font-mono text-xs tracking-[0.055em] text-muted motion-safe:animate-enter"
+  "grid gap-1.25 font-mono text-xs tracking-[0.055em] text-muted uppercase motion-safe:animate-enter"
 const field =
-  "w-full border-0 border-b border-[#777] bg-transparent py-3 font-sans text-sm text-paper transition-[border-color,box-shadow] duration-250 placeholder:text-[#96928d] focus:border-paper focus:shadow-[0_1px_var(--color-paper)] focus:outline-none"
+  "w-full border-0 border-b border-[#777] bg-transparent py-3 font-sans text-sm normal-case text-paper transition-[border-color,box-shadow] duration-250 placeholder:text-[#96928d] focus:border-paper focus:shadow-[0_1px_var(--color-paper)] focus:outline-none"
 
 function openEmailDraft(event: FormEvent<HTMLFormElement>) {
   event.preventDefault()

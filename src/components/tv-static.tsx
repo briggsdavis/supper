@@ -130,7 +130,7 @@ export default function TvStatic() {
     <canvas
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full opacity-[0.124] will-change-transform [contain:strict]"
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full opacity-[0.143] will-change-transform [contain:strict]"
     />
   )
 }

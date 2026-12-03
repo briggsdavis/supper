@@ -16,26 +16,34 @@ const SPLIT = [
   { values: "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", dx: 1, dy: -0.5 },
   { values: "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0", dx: 2.5, dy: 0.5 },
 ]
-// Hover targets: the marked links and logos, plus the italic "moment" words in headings
-// (Now *Playing*, Get the *next* reel first).
+// Hover targets: the marked links and logos, the italic "moment" words in headings
+// (Now *Playing*, Get the *next* reel first), and the filter chips.
 const MOMENT = ":is(h1, h2, h3, h4, h5, h6) em"
-const ABERRATE = `.supper-aberration, ${MOMENT}`
-// Moment words rest at the full split (drawn by a shared static filter from CSS). Hovering eases
-// them further, to PEAK times the full split, and back down to rest.
-const PEAK = 1.8
-const REST_K = 1 / PEAK // share of a moment word's hover peak that it shows at rest
+const CHIP = ".supper-chip"
+const ABERRATE = `.supper-aberration, ${MOMENT}, ${CHIP}`
+
+// Strength of the split (1 = the full offsets above) at rest and at the top of a hover. At rest
+// the stylesheet draws it with a shared static filter (index.css); a hover eases from rest to
+// peak and back with the element's own filter.
+function levels(el: Element) {
+  if (el.matches(MOMENT)) return { rest: 1, peak: 1.8 }
+  if (el.matches(CHIP)) {
+    return el.getAttribute("aria-pressed") === "true"
+      ? { rest: 1, peak: 1.6 }
+      : { rest: SOFT, peak: 1 }
+  }
+  return { rest: 0, peak: 1 }
+}
+const SOFT = 0.35
 const ease = (t: number) => 1 - (1 - t) ** 3
-const REST = 1 - Math.cbrt(1 - REST_K) // amount whose eased value is REST_K
 const IN_MS = 300
 const OUT_MS = 350
 const NS = "http://www.w3.org/2000/svg"
 type State = {
   filter: SVGFilterElement
   offsets: SVGFEOffsetElement[]
-  amount: number
-  target: number
+  amount: number // 0 = rest, 1 = hover peak
   raf: number
-  rest: number
 }
 
 export default function RgbSplitFilter() {
@@ -85,18 +93,19 @@ export default function RgbSplitFilter() {
       filter.append(b1, b2)
       svg!.append(filter)
       el.dataset.rgb = id
-      const rest = el.matches(MOMENT) ? REST : 0
-      return { filter, offsets, amount: rest, target: rest, raf: 0, rest }
+      return { filter, offsets, amount: 0, raf: 0 }
     }
 
     function apply(el: HTMLElement, state: State) {
-      const k = ease(state.amount) * (state.rest ? PEAK : 1)
+      // Levels are read every frame, so a chip selected mid-hover settles at its new rest.
+      const { rest, peak } = levels(el)
+      const k = rest + (peak - rest) * ease(state.amount)
       state.offsets.forEach((o, i) => {
         o.setAttribute("dx", (SPLIT[i].dx * k).toFixed(2))
         o.setAttribute("dy", (SPLIT[i].dy * k).toFixed(2))
       })
       // At rest, hand back to the stylesheet (no filter, or the shared resting split).
-      el.style.filter = state.amount > state.rest + 0.001 ? `url(#${el.dataset.rgb})` : ""
+      el.style.filter = state.amount > 0.001 ? `url(#${el.dataset.rgb})` : ""
     }
 
     // Back at rest the stylesheet takes over, so drop the element's own filter instead of
@@ -110,8 +119,7 @@ export default function RgbSplitFilter() {
     function animate(el: HTMLElement, on: boolean) {
       const state = states.get(el) ?? build(el)
       states.set(el, state)
-      const target = on ? 1 : state.rest
-      state.target = target
+      const target = on ? 1 : 0
       cancelAnimationFrame(state.raf)
       if (still.matches) {
         state.amount = target
@@ -169,30 +177,39 @@ export default function RgbSplitFilter() {
 
   return (
     <svg ref={ref} aria-hidden="true" width="0" height="0" className="pointer-events-none fixed">
-      {/* The resting split for moment words, applied from index.css. */}
-      <filter
-        id="supper-rgb-rest"
-        x="-15%"
-        y="-30%"
-        width="130%"
-        height="160%"
-        colorInterpolationFilters="sRGB"
-      >
-        {SPLIT.map((p, i) => (
-          <feColorMatrix
-            key={`m${i}`}
-            in="SourceGraphic"
-            type="matrix"
-            values={p.values}
-            result={`c${i}`}
-          />
-        ))}
-        {SPLIT.map((p, i) => (
-          <feOffset key={`o${i}`} in={`c${i}`} dx={p.dx} dy={p.dy} result={`o${i}`} />
-        ))}
-        <feBlend in="o0" in2="o1" mode="screen" result="rg" />
-        <feBlend in="rg" in2="o2" mode="screen" />
-      </filter>
+      {/* Resting splits, applied from index.css: full for moment words and the selected chip,
+          soft for the other chips. */}
+      {(
+        [
+          ["supper-rgb-rest", 1],
+          ["supper-rgb-soft", SOFT],
+        ] as const
+      ).map(([id, k]) => (
+        <filter
+          key={id}
+          id={id}
+          x="-15%"
+          y="-30%"
+          width="130%"
+          height="160%"
+          colorInterpolationFilters="sRGB"
+        >
+          {SPLIT.map((p, i) => (
+            <feColorMatrix
+              key={`m${i}`}
+              in="SourceGraphic"
+              type="matrix"
+              values={p.values}
+              result={`c${i}`}
+            />
+          ))}
+          {SPLIT.map((p, i) => (
+            <feOffset key={`o${i}`} in={`c${i}`} dx={p.dx * k} dy={p.dy * k} result={`o${i}`} />
+          ))}
+          <feBlend in="o0" in2="o1" mode="screen" result="rg" />
+          <feBlend in="rg" in2="o2" mode="screen" />
+        </filter>
+      ))}
     </svg>
   )
 }

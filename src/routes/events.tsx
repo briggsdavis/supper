@@ -39,7 +39,7 @@ export default function Events() {
               type="button"
               aria-pressed={category === c}
               onClick={() => pick(c)}
-              className={`rounded-full border px-4 py-2 text-xs transition ${
+              className={`supper-chip rounded-full border px-4 py-2 text-xs transition-colors ${
                 category === c
                   ? "border-paper bg-paper text-neutral-950"
                   : "border-white/15 text-paper hover:border-white/40"

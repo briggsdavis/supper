@@ -94,7 +94,7 @@ export default function Recipes() {
                 type="button"
                 aria-pressed={course === c}
                 onClick={() => update("course", c ?? "")}
-                className={`rounded-full border px-4 py-2 text-xs transition ${
+                className={`supper-chip rounded-full border px-4 py-2 text-xs transition-colors ${
                   course === c
                     ? "border-paper bg-paper text-neutral-950"
                     : "border-white/15 text-paper hover:border-white/40"
@@ -123,7 +123,7 @@ export default function Recipes() {
               aria-label={label}
               title={label}
               onClick={() => update("view", value === "gallery" ? "" : value)}
-              className={`inline-flex size-8 items-center justify-center rounded-full transition ${view === value ? "bg-paper text-neutral-950" : "text-paper hover:text-white"}`}
+              className={`supper-chip inline-flex size-8 items-center justify-center rounded-full transition-colors ${view === value ? "bg-paper text-neutral-950" : "text-paper hover:text-white"}`}
             >
               <Icon size={16} aria-hidden="true" />
             </button>
@@ -157,7 +157,7 @@ export default function Recipes() {
                   className={
                     view === "list"
                       ? "group flex items-center gap-5 py-4"
-                      : "group block overflow-hidden rounded-xl bg-neutral-950 transition-transform duration-700 ease-site hover:z-10 hover:scale-120 focus-visible:z-10 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
+                      : "group block overflow-hidden rounded-xl bg-neutral-950 transition-transform duration-700 ease-site hover:z-10 hover:scale-124 focus-visible:z-10 focus-visible:scale-124 motion-reduce:transition-none max-md:hover:scale-106 max-md:focus-visible:scale-106"
                   }
                 >
                   {(imageStyle) =>
