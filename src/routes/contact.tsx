@@ -1,5 +1,4 @@
 import type { FormEvent } from "react"
-import Faq from "../components/faq.tsx"
 import { ChromeDisc, solidButton } from "../components/marketing.tsx"
 import { PillFace } from "../components/pill.tsx"
 import { usePageMeta } from "../seo.ts"
@@ -79,7 +78,6 @@ export default function Contact() {
           </form>
         </div>
       </div>
-      <Faq />
     </section>
   )
 }

@@ -3,6 +3,10 @@ import { useEffect } from "react"
 const INTERACTIVE = "a, button, [role='button'], input, select, textarea, label, summary"
 const NODES = 14 // points in the liquid body; the head leads and each one chases the one ahead
 const RADIUS = 6
+// Longest gap between neighbouring nodes, so a fast flick streaks ~120px at most.
+const MAX_LINK = 9
+// Share of the spring's lag and overshoot the head keeps.
+const SPRING = 0
 
 type Node = { x: number; y: number }
 
@@ -81,6 +85,7 @@ export default function ChromeCursor() {
 
     const target = { x: -100, y: -100 }
     const velocity = { x: 0, y: 0 }
+    const spring = { x: -100, y: -100 }
     const nodes: Node[] = Array.from({ length: NODES }, () => ({ x: -100, y: -100 }))
     let shown = false
     let hot = false
@@ -100,6 +105,8 @@ export default function ChromeCursor() {
           n.y = target.y
         }
         velocity.x = velocity.y = 0
+        spring.x = target.x
+        spring.y = target.y
         shown = true
       }
       hot = !!(event.target as Element | null)?.closest?.(INTERACTIVE)
@@ -123,17 +130,30 @@ export default function ChromeCursor() {
           n.x = target.x
           n.y = target.y
         }
+        spring.x = target.x
+        spring.y = target.y
       } else {
         // Underdamped spring on the head gives a soft overshoot; the body trails with easing
         // that loosens towards the tail, so the streak bends with the path and then catches up.
-        velocity.x = (velocity.x + (target.x - head.x) * 0.22) * 0.68
-        velocity.y = (velocity.y + (target.y - head.y) * 0.22) * 0.68
-        head.x += velocity.x
-        head.y += velocity.y
+        velocity.x = (velocity.x + (target.x - spring.x) * 0.22) * 0.68
+        velocity.y = (velocity.y + (target.y - spring.y) * 0.22) * 0.68
+        spring.x += velocity.x
+        spring.y += velocity.y
+        // The head keeps only 20% of the spring's lag and overshoot, so it stays close to the
+        // real pointer and doesn't slingshot past it.
+        head.x = target.x + (spring.x - target.x) * SPRING
+        head.y = target.y + (spring.y - target.y) * SPRING
         for (let i = 1; i < nodes.length; i++) {
           const ease = 0.5 - (i / nodes.length) * 0.22
           nodes[i].x += (nodes[i - 1].x - nodes[i].x) * ease
           nodes[i].y += (nodes[i - 1].y - nodes[i].y) * ease
+          const dx = nodes[i].x - nodes[i - 1].x
+          const dy = nodes[i].y - nodes[i - 1].y
+          const gap = Math.hypot(dx, dy)
+          if (gap > MAX_LINK) {
+            nodes[i].x = nodes[i - 1].x + (dx / gap) * MAX_LINK
+            nodes[i].y = nodes[i - 1].y + (dy / gap) * MAX_LINK
+          }
         }
       }
       grow += ((hot ? 1.7 : 1) - grow) * 0.2

@@ -34,7 +34,7 @@ export const send = internalMutation({
           `When: ${when}`,
           `Where: ${event.address}`,
           "",
-          `Get tickets: ${SITE_URL}/dinners/${event.slug}`,
+          `Get tickets: ${SITE_URL}/experiences/${event.slug}`,
           "",
           `Turn off these emails: ${SITE_URL}/account`,
         ].join("\n"),

@@ -17,7 +17,8 @@ uniform vec2 uSize;
 
 const float DEPTH = 0.13;
 const float BEVEL = 0.03;
-const float DIM = 0.64;
+const float DIM = 0.46;
+const float SAT = 0.55;
 
 vec4 cubic(float v) {
   vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;
@@ -61,7 +62,11 @@ float map(vec3 p) {
 
 vec3 coat(vec3 pos, vec3 n, vec3 V) {
   vec3 l = local(pos);
-  return liquid(l, n, V, l.y * 0.35) * DIM;
+  // Darker and less saturated than the raw liquid chrome so headings sit in the same moody
+  // environment as the chrome buttons, while staying bright enough to read.
+  vec3 col = liquid(l, n, V, l.y * 0.35) * DIM;
+  float luma = dot(col, vec3(0.3, 0.5, 0.2));
+  return mix(vec3(luma), col, SAT);
 }
 `
 

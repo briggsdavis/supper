@@ -11,7 +11,7 @@ import { jsonLd, usePageMeta } from "../seo.ts"
 
 export default function Event() {
   const { slug = "" } = useParams()
-  const { preview, imageStyle, headingRef } = useDetailImage("dinners", slug)
+  const { preview, imageStyle, headingRef } = useDetailImage("experiences", slug)
   const event = useQuery(api.events.get, { slug })
   usePageMeta(
     event ? `${event.title?.name ?? "Dinner"} dinner, ${longDate(event.startsAt)}` : undefined,

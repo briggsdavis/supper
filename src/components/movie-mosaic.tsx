@@ -14,7 +14,7 @@ type Tile = { key: string; weight: number; node: ReactNode }
 const WEIGHTS = [1.3, 0.9, 1.1, 0.8, 1.2, 1, 0.85, 1.15]
 const TILE = "min-h-0 flex-1 overflow-hidden rounded-media border border-white/10"
 
-function useMedia(query: string) {
+export function useMedia(query: string) {
   return useSyncExternalStore(
     (notify) => {
       const media = window.matchMedia(query)
@@ -53,7 +53,7 @@ export default function MovieMosaic({
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-[min(3rem,15cqw)] leading-none tracking-tight text-paper uppercase focus:outline-none"
+            className="font-display text-[min(3rem,15cqw)] leading-none font-black tracking-tight text-paper uppercase focus:outline-none"
           >
             {name}
           </h1>
@@ -143,7 +143,7 @@ function DinnersTile({ dinners }: { dinners?: Dinner[] }) {
             return (
               <li key={dinner._id}>
                 <Link
-                  to={`/dinners/${dinner.slug}`}
+                  to={`/experiences/${dinner.slug}`}
                   className="group flex items-center justify-between gap-3 py-2.5"
                 >
                   <span className="min-w-0">

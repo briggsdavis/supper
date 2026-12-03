@@ -5,7 +5,7 @@ import { mountPill } from "../effects/chrome-pill.ts"
 export function RollText({ children }: { children: ReactNode }) {
   return (
     <span className="relative inline-flex shrink-0 overflow-hidden">
-      <span className="flex items-center gap-[inherit] transition-transform duration-500 ease-site group-hover:-translate-y-full group-focus-visible:-translate-y-full motion-reduce:transition-none">
+      <span className="flex items-center gap-[inherit] transition-transform duration-500 ease-site group-hover:-translate-y-[calc(100%+0.6em)] group-focus-visible:-translate-y-[calc(100%+0.6em)] motion-reduce:transition-none">
         {children}
       </span>
       <span

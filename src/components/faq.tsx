@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { jsonLd } from "../seo.ts"
 import { Reveal, section, sectionTitle } from "./marketing.tsx"
+import { pill, PillFace } from "./pill.tsx"
 
 const FAQS: { q: string; a: ReactNode; text?: string }[] = [
   {
@@ -80,19 +81,20 @@ function Item({ q, a }: { q: string; a: ReactNode }) {
   )
 }
 
-export default function Faq() {
+export default function Faq({ page = false }: { page?: boolean }) {
+  const Title = page ? "h1" : "h2"
   return (
     <section
       aria-labelledby="faq-title"
       className={`${section} mx-auto w-full max-w-4xl py-24 text-paper max-sm:py-16`}
     >
       <Reveal>
-        <h2
+        <Title
           id="faq-title"
-          className={`${sectionTitle} mb-8 text-center text-4xl uppercase md:text-5xl`}
+          className={`${sectionTitle} mb-8 text-center text-4xl font-bold uppercase md:text-5xl`}
         >
-          Questions, <em>answered.</em>
-        </h2>
+          Questions, <em className="font-sans font-bold italic">answered.</em>
+        </Title>
       </Reveal>
       <script
         type="application/ld+json"
@@ -114,6 +116,13 @@ export default function Faq() {
           <Item key={item.q} {...item} />
         ))}
       </ul>
+      {!page && (
+        <div className="mt-10 flex justify-center">
+          <Link to="/faq" className={pill}>
+            <PillFace>See all questions</PillFace>
+          </Link>
+        </div>
+      )}
     </section>
   )
 }

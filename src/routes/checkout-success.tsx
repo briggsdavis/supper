@@ -56,7 +56,7 @@ function Success() {
       <div className="mt-8 flex gap-3">
         <ButtonLink to="/account">Your tickets</ButtonLink>
         {order.event && (
-          <ButtonLink to={`/dinners/${order.event.slug}`} variant="ghost">
+          <ButtonLink to={`/experiences/${order.event.slug}`} variant="ghost">
             Dinner details
           </ButtonLink>
         )}

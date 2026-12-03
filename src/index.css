@@ -30,7 +30,7 @@
 
 :root {
   font-size: 90%;
-  background-color: #050505;
+  background-color: #000;
 }
 
 @layer base {
@@ -55,18 +55,13 @@
   }
 }
 
-.supper-site {
-  background-attachment: fixed;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.09'/%3E%3C/svg%3E");
-}
-
 html.supper-intro {
   overflow: hidden;
 }
 
 html.supper-intro .supper-site {
   pointer-events: none;
-  background-color: #050505;
+  background-color: #000;
   transform-origin: 50vw 50vh;
   transform: scale(0.45);
   clip-path: inset(0 50% calc(100% - 100vh) 50%);
@@ -368,4 +363,67 @@ html.supper-cursor-on * {
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* Every site button: 15% larger overall, Fira Sans Heavy, label 30% larger than the original,
+   with a drop shadow under each letter. */
+.supper-pill {
+  zoom: 1.15;
+  font-family: var(--font-sans);
+  font-weight: 900;
+}
+.supper-pill > span {
+  font-size: calc(1.3em / 1.15);
+  text-shadow:
+    0 1px 1px rgb(0 0 0 / 0.9),
+    0 2px 3px rgb(0 0 0 / 0.6);
+  /* The label's rolling-text wrapper clips its contents; give the shadows room inside that clip
+     so they fade out instead of being cut into a dark box. */
+  padding: 0.3em;
+  margin: -0.3em;
+}
+/* Bevel over the chrome: a lit top edge, a shaded bottom edge and a thin rim, so each button
+   reads as a raised object even where its chrome is dark. Painted before the label. */
+.supper-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.22),
+    rgb(255 255 255 / 0.04) 38%,
+    transparent 55%,
+    rgb(0 0 0 / 0.32)
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1.5px 0 rgb(0 0 0 / 0.65),
+    inset 1px 0 0 rgb(255 255 255 / 0.18),
+    inset -1px 0 0 rgb(255 255 255 / 0.18),
+    0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+/* Chrome checkpoint on the How it works timeline: a polished metal ball with a highlight. */
+.supper-chrome-dot {
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 12%, transparent 38%),
+    linear-gradient(
+      160deg,
+      #f4efe6 0%,
+      #9fb6dd 32%,
+      #1a2233 52%,
+      #6f86b0 70%,
+      #c98a4a 88%,
+      #f4efe6 100%
+    );
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.25),
+    0 0 0.6rem rgb(140 180 255 / 0.35);
+}
+
+/* Moment words (italic words in headings) always show a light RGB split; see rgb-split.tsx. */
+:is(h1, h2, h3, h4, h5, h6) em {
+  filter: url(#supper-rgb-rest);
 }

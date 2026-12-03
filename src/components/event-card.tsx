@@ -14,7 +14,7 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
   return (
     <div className="relative min-w-0 focus-within:z-10 hover:z-10">
       <DetailLink
-        section="dinners"
+        section="experiences"
         slug={event.slug}
         preview={{ name, imageUrl: poster, description: event.title?.synopsis }}
         className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"

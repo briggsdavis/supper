@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
-import { mono, section, sectionTitle } from "./marketing.tsx"
+import { Link } from "react-router"
+import { mono, outlineButton, section, sectionTitle } from "./marketing.tsx"
+import { PillFace } from "./pill.tsx"
 
 const photo = (id: string) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1200&h=900&q=75`
@@ -67,10 +69,10 @@ export default function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className="text-paper">
       <div ref={track} className="relative" style={{ height: `${100 + STEPS.length * 60}svh` }}>
-        <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-24 pb-10">
+        <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-24 pb-8">
           <h2
             id="how-title"
-            className={`${section} ${sectionTitle} mb-10 text-center text-4xl uppercase max-md:mb-6 md:text-5xl lg:text-6xl`}
+            className={`${section} ${sectionTitle} mb-10 text-center text-4xl max-md:mb-6 md:text-5xl lg:text-6xl`}
           >
             How it <em>works.</em>
           </h2>
@@ -113,8 +115,8 @@ export default function HowItWorks() {
             </div>
           </div>
 
-          {/* Fine-line timeline */}
-          <div className={`${section} mx-auto mt-8 w-full max-w-3xl`} aria-hidden="true">
+          {/* Fine-line timeline, margin to margin */}
+          <div className={`${section} mt-8 w-full`} aria-hidden="true">
             <div className="relative h-px bg-line">
               <div
                 className="absolute inset-y-0 left-0 bg-paper"
@@ -123,9 +125,14 @@ export default function HowItWorks() {
               {STEPS.map((step, index) => (
                 <span
                   key={step.title}
-                  className={`absolute top-1/2 size-2 -translate-1/2 rounded-full border transition-colors duration-500 ${index <= position + 0.001 ? "border-paper bg-paper" : "border-line bg-[#050505]"}`}
+                  className="absolute top-1/2 size-7 -translate-1/2 overflow-hidden rounded-full border border-line bg-[#050505]"
                   style={{ left: `${(index / last) * 100}%` }}
-                />
+                >
+                  {/* Chrome fill: pours in once the line reaches the checkpoint. */}
+                  <span
+                    className={`supper-chrome-dot absolute inset-0 rounded-full transition-[scale,opacity] duration-700 ease-site motion-reduce:transition-none ${index <= position + 0.001 ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
+                  />
+                </span>
               ))}
             </div>
             <ol className="mt-4 grid grid-cols-4 text-center">
@@ -138,6 +145,11 @@ export default function HowItWorks() {
                 </li>
               ))}
             </ol>
+          </div>
+          <div className="mt-8 flex justify-center max-md:mt-6">
+            <Link to="/experiences" className={outlineButton}>
+              <PillFace>Book a dinner</PillFace>
+            </Link>
           </div>
         </div>
       </div>

@@ -132,7 +132,11 @@ export function SiteFooter() {
           </Link>
         </Reveal>
         <div className="relative grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-5 max-lg:grid-cols-1 max-lg:justify-items-center max-lg:gap-4">
-          <Link to="/" aria-label="Scenes & Supper home" className="inline-flex w-max">
+          <Link
+            to="/"
+            aria-label="Scenes & Supper home"
+            className="supper-aberration inline-flex w-max"
+          >
             <img
               src="/wordmark-logo.svg"
               alt=""
@@ -144,7 +148,16 @@ export function SiteFooter() {
           </Link>
           <FooterEmail />
           <div className="flex items-center gap-6 justify-self-end max-lg:justify-self-center max-sm:flex-wrap max-sm:justify-center max-sm:gap-3">
-            <Link to="/refund-policy" className={`${mono} text-muted hover:text-paper`}>
+            <Link
+              to="/faq"
+              className={`${mono} supper-aberration text-muted uppercase hover:text-paper`}
+            >
+              FAQ
+            </Link>
+            <Link
+              to="/refund-policy"
+              className={`${mono} supper-aberration text-muted uppercase hover:text-paper`}
+            >
               Refund policy
             </Link>
             <a
@@ -152,7 +165,7 @@ export function SiteFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="Scenes & Supper on Instagram"
-              className="text-muted transition-colors hover:text-paper"
+              className="supper-aberration text-muted hover:text-paper"
             >
               <InstagramLogo size={24} aria-hidden="true" />
             </a>
@@ -160,7 +173,7 @@ export function SiteFooter() {
               href="https://socialsatisfaction.agency"
               target="_blank"
               rel="noreferrer"
-              className={`${mono} text-right text-muted hover:text-paper`}
+              className={`${mono} supper-aberration text-right text-muted uppercase hover:text-paper`}
             >
               Made by Social Satisfaction
             </a>
@@ -243,9 +256,8 @@ function NewsletterSignup() {
   return (
     <section
       aria-labelledby="newsletter-title"
-      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#050505cc)] px-6 pt-14 pb-6 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:px-4 max-sm:pt-10 max-sm:pb-4"
+      className="relative overflow-hidden rounded-[1.25rem] border border-paper/25 bg-[radial-gradient(120%_140%_at_50%_0%,#f4efe61f,#f4efe608_45%,#050505cc)] p-14 text-center shadow-[0_2rem_6rem_-2rem_#000,inset_0_1px_0_#f4efe62e] max-sm:p-8"
     >
-      <p className={`${mono} mb-4 text-paper/70 uppercase`}>The Supper List</p>
       <h2
         id="newsletter-title"
         className={`${sectionTitle} mx-auto max-w-3xl text-4xl md:text-6xl`}
@@ -266,7 +278,7 @@ function NewsletterSignup() {
             </p>
           ) : (
             <form
-              className="mt-auto flex w-full max-w-sm flex-col items-center gap-3"
+              className="mt-auto flex w-full max-w-md items-center gap-3 max-sm:flex-col"
               onSubmit={async (event) => {
                 event.preventDefault()
                 setState("busy")
@@ -291,12 +303,12 @@ function NewsletterSignup() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
-                className="min-h-12 w-full rounded-full border border-paper/30 bg-[#151515] px-5 text-base text-paper outline-none placeholder:text-neutral-600 focus:border-paper"
+                className="min-h-12 w-full min-w-0 flex-1 rounded-full border border-paper/30 bg-[#151515] px-5 text-base text-paper outline-none placeholder:text-neutral-600 focus:border-paper"
               />
               <button
                 type="submit"
                 disabled={state === "busy"}
-                className={`${solidButton} min-h-12 px-8 text-sm`}
+                className={`${solidButton} min-h-12 shrink-0 px-8 text-sm`}
               >
                 <PillFace>{state === "busy" ? "Signing up…" : "Sign up"}</PillFace>
               </button>

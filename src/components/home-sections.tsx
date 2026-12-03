@@ -1,23 +1,14 @@
 import { useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { shortDate, time, TODAY, weekday } from "../lib.ts"
-import { smoothScrollTo } from "../smooth-scroll.ts"
 import { DetailLink, useImageTransition } from "./detail-link.tsx"
 import HowItWorks from "./how-it-works.tsx"
 import { mono, outlineButton, Reveal, section, sectionTitle } from "./marketing.tsx"
+import { useMedia } from "./movie-mosaic.tsx"
 import { PillFace } from "./pill.tsx"
-
-function scrollToPlaying(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  const playing = document.getElementById("now-playing")
-  if (!playing) return
-  event.preventDefault()
-  playing.focus({ preventScroll: true })
-  smoothScrollTo(playing)
-}
 
 type Film = FunctionReturnType<typeof api.titles.featured>[number]
 
@@ -29,50 +20,138 @@ export function useNowPlaying() {
 const showtime = (film: Film) =>
   `${weekday(film.nextShow.startsAt)} ${shortDate(film.nextShow.startsAt)} · ${time(film.nextShow.startsAt)}`
 
-// Four columns. The hovered poster grows 20% and lifts out of the row.
+function FilmCard({ film }: { film: Film }) {
+  return (
+    <DetailLink
+      section="movies"
+      slug={film.slug}
+      preview={{ name: film.name, imageUrl: film.posterUrl, description: film.synopsis }}
+      className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
+    >
+      {(posterStyle) => (
+        <div className="relative aspect-9/16 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]">
+          {film.posterUrl && (
+            <img
+              src={film.posterUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              style={posterStyle}
+              className="absolute inset-0 h-full w-full rounded-media object-cover"
+            />
+          )}
+          <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent px-4 pt-16 pb-4">
+            <h3 className="text-lg leading-[1.2] font-black text-paper uppercase">{film.name}</h3>
+            <p className={`${mono} mt-1.5 text-paper/75`}>{showtime(film)}</p>
+          </div>
+        </div>
+      )}
+    </DetailLink>
+  )
+}
+
+const FRONT = 4
+const COLUMN = "((100% - 3rem) / 4)" // four columns with 1rem gaps
+
+// Four columns. The hovered poster grows 20% and lifts out of the row. With more than four
+// films the extras wait in a Rolodex stack behind the far-left card: every few seconds (or on a
+// click of the stack) the next one comes forward on the left and the far-right card drops back.
 function FilmGallery() {
   const films = useNowPlaying()
+  const wide = useMedia("(min-width: 48rem)")
+  const [turn, setTurn] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const count = films?.length ?? 0
+  const rolodex = wide && count > FRONT
+
+  useEffect(() => {
+    if (!rolodex || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = setInterval(() => setTurn((t) => t + 1), 4000)
+    return () => clearInterval(id)
+  }, [rolodex, paused])
 
   if (films?.length === 0)
     return (
       <p className="text-center text-muted">No dinners on the calendar yet. Check back soon.</p>
     )
 
-  return (
-    <div className="grid grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">
-      {films?.map((film) => (
-        <Reveal
-          key={film._id}
-          className="supper-film-card relative min-w-0 focus-within:z-10 hover:z-10"
-        >
-          <DetailLink
-            section="movies"
-            slug={film.slug}
-            preview={{ name: film.name, imageUrl: film.posterUrl, description: film.synopsis }}
-            className="group block transition-transform duration-700 ease-site hover:scale-120 focus-visible:scale-120 motion-reduce:transition-none max-md:hover:scale-105 max-md:focus-visible:scale-105"
+  if (!films || !rolodex)
+    return (
+      <div className="grid grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">
+        {films?.map((film) => (
+          <Reveal
+            key={film._id}
+            className="supper-film-card relative min-w-0 focus-within:z-10 hover:z-10"
           >
-            {(posterStyle) => (
-              <div className="relative aspect-9/16 overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]">
-                {film.posterUrl && (
-                  <img
-                    src={film.posterUrl}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    style={posterStyle}
-                    className="absolute inset-0 h-full w-full rounded-media object-cover"
-                  />
-                )}
-                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent px-4 pt-16 pb-4">
-                  <h3 className="text-lg leading-[1.2] text-paper uppercase">{film.name}</h3>
-                  <p className={`${mono} mt-1.5 text-paper/75`}>{showtime(film)}</p>
-                </div>
-              </div>
-            )}
-          </DetailLink>
-        </Reveal>
-      ))}
-    </div>
+            <FilmCard film={film} />
+          </Reveal>
+        ))}
+      </div>
+    )
+
+  const behind = count - FRONT
+  return (
+    <Reveal>
+      <div
+        className="relative grid grid-cols-4 gap-4"
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => setPaused(false)}
+        onFocus={(event) => setPaused(event.target.matches(":focus-visible"))}
+        onBlur={() => setPaused(false)}
+      >
+        <div aria-hidden="true" className="invisible aspect-9/16" />
+        {films.map((film, index) => {
+          // Position counted from the far-left front card; the stack sits at negative depths.
+          const shifted = (((index + turn) % count) + count) % count
+          const front = shifted >= behind
+          const slot = shifted - behind // 0..3 at the front
+          const depth = behind - shifted // 1..behind in the stack
+          const style = front
+            ? {
+                zIndex: 20,
+                // Slides with transform (GPU), not `left`, so it never triggers layout. Same
+                // function list as the stack below, so the two interpolate smoothly.
+                transform: `translateX(calc(${slot} * (100% + 1rem))) scale(1) rotateY(0deg)`,
+                opacity: 1,
+              }
+            : {
+                zIndex: 10 - depth,
+                transform: `translateX(${-7 * depth}%) scale(${1 - 0.07 * depth}) rotateY(${8 + 2 * depth}deg)`,
+                opacity: depth > 3 ? 0 : 1 - 0.22 * depth,
+              }
+          return (
+            <div
+              key={film._id}
+              className="supper-film-card absolute top-0 left-0 min-w-0 transition-[transform,opacity] duration-1000 ease-site perspective-[80rem] focus-within:z-30! hover:z-30! motion-reduce:transition-none"
+              style={{ width: `calc${COLUMN}`, ...style }}
+            >
+              {front ? (
+                <FilmCard film={film} />
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Show more films`}
+                  tabIndex={depth === 1 ? 0 : -1}
+                  onClick={() => setTurn((t) => t + 1)}
+                  className="relative block aspect-9/16 w-full cursor-pointer overflow-hidden rounded-media bg-neutral-900 shadow-[0_1.5rem_3rem_-1rem_#000]"
+                >
+                  {film.posterUrl && (
+                    <img
+                      src={film.posterUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  )}
+                  <span className="absolute inset-0 bg-black/55" />
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </Reveal>
   )
 }
 
@@ -113,7 +192,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
     <section
       aria-labelledby="hero-playing-title"
       aria-roledescription="carousel"
-      className={`flex flex-col items-start max-md:pl-[calc(min(32svh,18rem)*0.14)] ${className}`}
+      className={`flex flex-col items-center ${className}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       // Only keyboard focus pauses; a clicked card keeps focus and would otherwise stall it.
@@ -126,7 +205,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
       >
         Now Playing
       </h2>
-      <div className="relative aspect-4/5 h-[min(44svh,26rem)] perspective-[80rem] max-md:h-[min(34svh,19rem)]">
+      <div className="relative aspect-4/5 h-[min(50.6svh,29.9rem)] perspective-[80rem] max-md:h-[min(39.1svh,21.85rem)]">
         {films.map((film, index) => {
           const slot = slotOf((index - active + count) % count, count)
           const center = slot === "center"
@@ -161,8 +240,11 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
           )
         })}
       </div>
-      <div aria-live="polite" className="mt-4 text-left [text-shadow:0_1px_0.75rem_#000]">
-        <p key={current._id} className="animate-enter text-xl leading-tight text-paper uppercase">
+      <div aria-live="polite" className="mt-4 text-center [text-shadow:0_1px_0.75rem_#000]">
+        <p
+          key={current._id}
+          className="animate-enter text-xl leading-tight font-black text-paper uppercase"
+        >
           {current.name}
         </p>
         <p className={`${mono} mt-1 text-muted`}>{showtime(current)}</p>
@@ -174,7 +256,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
 export function HomeIntro() {
   return (
     <section
-      className={`${section} relative z-10 grid min-h-svh grid-cols-[1fr_50svh_1fr] items-center gap-x-12 py-25 text-paper [text-shadow:0_2px_1rem_#000,0_0_1.75rem_#000] max-sm:min-h-[84svh] max-sm:grid-cols-1 max-sm:content-center max-sm:pt-22`}
+      className={`${section} relative z-10 grid min-h-[75svh] grid-cols-[1fr_50svh_1fr] items-center gap-x-12 pt-25 pb-12 text-paper [text-shadow:0_2px_1rem_#000,0_0_1.75rem_#000] max-sm:min-h-[84svh] max-sm:grid-cols-1 max-sm:content-center max-sm:pt-22`}
       aria-labelledby="intro-title"
     >
       <Reveal className="col-start-1 justify-self-end text-right max-sm:justify-self-start max-sm:text-left">
@@ -190,13 +272,9 @@ export function HomeIntro() {
         <p className="max-w-[25.625rem] text-sm leading-[1.8] text-muted">
           We pair a film with a menu from its world, timed to the scenes and made for sharing.
         </p>
-        <a
-          href="#now-playing"
-          onClick={scrollToPlaying}
-          className="mt-6.5 inline-flex items-center gap-3.25 border-b border-line pb-1.75 text-xs font-semibold"
-        >
-          Take a look around
-        </a>
+        <Link to="/movies" className={`${outlineButton} mt-6.5`}>
+          <PillFace>Browse the films</PillFace>
+        </Link>
       </Reveal>
     </section>
   )
@@ -261,7 +339,7 @@ function MealIndex({
 
   return (
     <div ref={track} className="relative" style={{ height: `${100 + meals.length * 45}svh` }}>
-      <div className="sticky top-0 flex h-svh flex-col justify-center pt-[6.18rem] pb-6 max-md:pt-28">
+      <div className="sticky top-0 flex h-svh flex-col justify-center pt-[4.94rem] pb-6 max-md:pt-22">
         {heading}
         <div className="relative grid w-full items-center max-md:gap-8">
           <div
@@ -274,7 +352,7 @@ function MealIndex({
               ))}
             </div>
             <div className="pt-4 text-center [text-shadow:0_2px_1rem_#000]">
-              <p className="font-sans text-3xl leading-[1.05] font-bold tracking-tight text-paper md:text-4xl">
+              <p className="font-sans text-3xl leading-[1.05] font-black tracking-tight text-paper md:text-4xl">
                 {current.name}
               </p>
               {(current.title || current.course) && (
@@ -310,7 +388,7 @@ function MealIndex({
                           ▶
                         </span>
                         <span className="tabular-nums">{String(index + 1).padStart(2, "0")}</span>
-                        <span className="truncate pr-6">{meal.name}</span>
+                        <span className="truncate pr-6 font-black">{meal.name}</span>
                         <span className="truncate pr-6 max-md:hidden">{meal.title?.name}</span>
                         <span className="max-md:hidden">{meal.course}</span>
                         <span className="text-right tabular-nums">{meal.title?.year}</span>
@@ -334,14 +412,15 @@ export default function HomeSections() {
   return (
     <div className="text-paper">
       <section
-        className={`${section} scroll-mt-25 py-30 max-sm:scroll-mt-28 max-sm:py-20`}
+        className={`${section} scroll-mt-25 pt-15 pb-30 max-sm:scroll-mt-28 max-sm:pt-10 max-sm:pb-20`}
         id="now-playing"
         tabIndex={-1}
         aria-labelledby="playing-title"
       >
         <Reveal className="mb-13.75 max-sm:mb-9">
           <h2 id="playing-title" className={`${sectionTitle} text-4xl md:text-5xl lg:text-6xl`}>
-            <span className="font-black">NOW</span> <em>PLAYING.</em>
+            <span className="font-black tracking-[-0.03em]">NOW</span>{" "}
+            <em className="font-sans font-medium tracking-[-0.03em]">PLAYING.</em>
           </h2>
         </Reveal>
         <FilmGallery />
@@ -368,7 +447,7 @@ export default function HomeSections() {
                 id="menu-title"
                 className={`${sectionTitle} mb-6 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
               >
-                Scenes you can <em>taste.</em>
+                Scenes you can <em className="font-sans italic">taste.</em>
               </h2>
             }
             action={
@@ -385,7 +464,7 @@ export default function HomeSections() {
               id="menu-title"
               className={`${sectionTitle} pt-20 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
             >
-              Scenes you can <em>taste.</em>
+              Scenes you can <em className="font-sans italic">taste.</em>
             </h2>
             <div className="mt-8.5 flex justify-center">
               <Link to="/contact" className={outlineButton}>

@@ -9,7 +9,7 @@ import { usePageMeta } from "../seo.ts"
 export default function Events() {
   const events = useQuery(api.events.upcoming, { after: TODAY })
   usePageMeta(
-    "Dinners",
+    "Experiences",
     "Upcoming Scenes & Supper dinners: a film on screen and every course served with its scene. Book your seats.",
   )
   const [params, setParams] = useSearchParams()
@@ -24,11 +24,15 @@ export default function Events() {
 
   return (
     <Page className="max-w-none px-[max(7vw,1.875rem)] max-sm:px-6.25">
-      <Heading chrome className="font-black tracking-tight uppercase">
-        Dinners
+      <Heading chrome className="text-center font-black tracking-tight uppercase">
+        Experiences
       </Heading>
       {categories.length > 0 && (
-        <div role="group" aria-label="Filter by category" className="mt-8 flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label="Filter by category"
+          className="mt-8 flex flex-wrap justify-center gap-2"
+        >
           {["", ...categories].map((c) => (
             <button
               key={c || "all"}

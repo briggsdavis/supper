@@ -5,18 +5,20 @@ import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
 import ChromeCursor from "./components/chrome-cursor.tsx"
 import { SiteFooter } from "./components/marketing.tsx"
-import { pill, PillFace, RollText } from "./components/pill.tsx"
+import { pill, PillFace } from "./components/pill.tsx"
+import RgbSplitFilter from "./components/rgb-split.tsx"
 import { AnnouncementBar, SitePopup } from "./components/site-promotions.tsx"
+import TvStatic from "./components/tv-static.tsx"
 import { routeEntered } from "./route-motion.ts"
 import { useSmoothScroll } from "./smooth-scroll.ts"
 
 const navLink =
-  "group inline-flex py-2 text-[1.006rem] font-medium tracking-[0.08em] text-paper/60 uppercase transition-colors duration-300 hover:text-paper aria-[current=page]:text-paper max-md:text-[0.8625rem]"
+  "supper-aberration group inline-flex py-2 text-[1.006rem] font-sans font-bold tracking-[0.08em] text-white uppercase max-md:text-[0.8625rem]"
 
 function NavItem({ to, end, children }: { to: string; end?: boolean; children: string }) {
   return (
     <NavLink to={to} end={end} className={navLink}>
-      <RollText>{children}</RollText>
+      {children}
     </NavLink>
   )
 }
@@ -39,7 +41,7 @@ function NavBrand() {
     <Link
       to="/"
       aria-label="Scenes & Supper"
-      className="grid h-[3.45rem] w-max items-center max-md:h-[2.875rem]"
+      className="supper-aberration grid h-[3.45rem] w-max items-center max-md:h-[2.875rem]"
     >
       <img
         src="/mark.png"
@@ -65,7 +67,8 @@ export default function App() {
   const { pathname, key } = useLocation()
   // Runs after the scroll reset and before paint, so new blocks start hidden.
   useLayoutEffect(() => routeEntered(pathname), [pathname, key])
-  const publicPage = !!home || !!contact || /^\/(dinners|movies|recipes)(\/|$)/.test(pathname)
+  const publicPage =
+    !!home || !!contact || /^\/(experiences|movies|recipes|faq)(\/|$)/.test(pathname)
   const promotionQuery = useQuery_experimental({
     query: api.promotions.current,
     args: publicPage ? {} : "skip",
@@ -76,6 +79,8 @@ export default function App() {
   return (
     <>
       <div className="supper-site flex min-h-screen flex-col text-neutral-300 selection:bg-paper selection:text-neutral-950">
+        <TvStatic />
+        <RgbSplitFilter />
         <div className="supper-header pointer-events-none fixed inset-x-0 top-0 z-40">
           {promotions?.announcement && (
             <AnnouncementBar bar={promotions.announcement} onHeightChange={setBarHeight} />
@@ -86,7 +91,7 @@ export default function App() {
               className="flex items-center gap-9 max-md:col-span-full max-md:row-start-2 max-md:gap-6 max-md:justify-self-center"
               aria-label="Main navigation"
             >
-              <NavItem to="/dinners">Dinners</NavItem>
+              <NavItem to="/experiences">Experiences</NavItem>
               <NavItem to="/movies">Movies</NavItem>
               <NavItem to="/recipes">Recipes</NavItem>
             </nav>
@@ -96,7 +101,7 @@ export default function App() {
               )}
               <NavItem to="/contact">Contact</NavItem>
               <Link
-                to="/dinners"
+                to="/experiences"
                 className={`${pill} min-h-11 px-6 text-[0.86rem] max-md:min-h-9 max-md:px-4 max-md:text-[0.75rem]`}
               >
                 <PillFace>Buy tickets</PillFace>

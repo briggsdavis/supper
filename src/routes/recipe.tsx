@@ -66,7 +66,7 @@ export default function Recipe() {
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-5xl leading-none font-bold tracking-tight text-paper focus:outline-none md:text-7xl"
+            className="font-display text-5xl leading-none font-black tracking-tight text-paper focus:outline-none md:text-7xl"
           >
             {recipe?.name ?? preview?.name}
           </h1>

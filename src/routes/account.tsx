@@ -49,7 +49,7 @@ function AccountPage() {
             ) : upcoming.length === 0 ? (
               <Empty>
                 No upcoming tickets.{" "}
-                <Link to="/dinners" className="text-paper underline underline-offset-4">
+                <Link to="/experiences" className="text-paper underline underline-offset-4">
                   See dinners
                 </Link>
               </Empty>
@@ -87,7 +87,7 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
   if (!order.event) return null
   return (
     <Link
-      to={`/dinners/${order.event.slug}`}
+      to={`/experiences/${order.event.slug}`}
       className="flex gap-4 rounded-2xl border border-white/10 p-4 hover:border-white/30"
     >
       <Poster

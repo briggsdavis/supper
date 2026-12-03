@@ -11,14 +11,14 @@ export default function Titles() {
   const search = params.get("q") ?? ""
   const titles = useQuery(api.titles.list, { search })
   usePageMeta(
-    "Eat the movie",
+    "Scenes",
     "Find a movie or show and cook the food you see on screen. Recipes from every Scenes & Supper dinner.",
   )
 
   return (
     <Page wide className="max-sm:px-4">
       <Heading chrome className="text-center font-black tracking-tight uppercase">
-        Eat the movie
+        Scenes
       </Heading>
       <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Find a movie or show and cook what's on screen.
@@ -56,7 +56,9 @@ export default function Titles() {
                       style={posterStyle}
                       imgClassName="transition-transform duration-700 ease-site group-hover:scale-110 group-focus-visible:scale-110 motion-reduce:transition-none"
                     />
-                    <p className="mt-3 font-display text-lg text-paper uppercase">{t.name}</p>
+                    <p className="mt-3 font-display text-lg font-black text-paper uppercase">
+                      {t.name}
+                    </p>
                     <p className="font-mono text-xs text-neutral-500">
                       {t.kind === "show" ? "Show" : "Movie"}
                       {t.year ? ` · ${t.year}` : ""}

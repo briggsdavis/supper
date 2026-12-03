@@ -169,7 +169,7 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">) {
       `When: ${when}`,
       `Where: ${event.address}`,
       "",
-      `Details: ${SITE_URL}/dinners/${event.slug}`,
+      `Details: ${SITE_URL}/experiences/${event.slug}`,
       `Your tickets: ${SITE_URL}/account`,
       "",
       "See you at the table.",

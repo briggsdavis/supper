@@ -4,7 +4,7 @@ import { Link, useLocation, useViewTransitionState, type LinkProps } from "react
 import { api } from "../../convex/_generated/api"
 import { setMorphSource } from "../route-motion.ts"
 
-type DetailSection = "movies" | "dinners" | "recipes"
+type DetailSection = "movies" | "experiences" | "recipes"
 
 type Preview = {
   name: string
@@ -14,7 +14,7 @@ type Preview = {
 
 const queries = {
   movies: api.titles.get,
-  dinners: api.events.get,
+  experiences: api.events.get,
   recipes: api.recipes.get,
 }
 
