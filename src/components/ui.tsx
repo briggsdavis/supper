@@ -128,7 +128,7 @@ export function Heading({
       <ChromeHeading
         text={children}
         className={cx(
-          "font-display text-[4.5rem] leading-none text-paper md:text-[5.625rem]",
+          "font-display text-[min(4.5rem,15vw)] leading-none text-paper md:text-[5.625rem]",
           className,
         )}
       />

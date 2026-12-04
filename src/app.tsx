@@ -1,5 +1,5 @@
 import { useQuery_experimental } from "convex/react"
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
@@ -10,7 +10,7 @@ import RgbSplitFilter from "./components/rgb-split.tsx"
 import { AnnouncementBar, SitePopup } from "./components/site-promotions.tsx"
 import TvStatic from "./components/tv-static.tsx"
 import { routeEntered } from "./route-motion.ts"
-import { useSmoothScroll } from "./smooth-scroll.ts"
+import { lockScroll, useSmoothScroll } from "./smooth-scroll.ts"
 
 const navLink =
   "supper-aberration group inline-flex py-2 text-[1.006rem] font-sans font-bold tracking-[0.08em] text-white uppercase max-md:text-[0.8625rem]"
@@ -26,17 +26,26 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: s
 const brandLayer =
   "col-start-1 row-start-1 w-auto transition-[opacity,filter,scale] duration-600 ease-site motion-reduce:transition-none"
 
-// The icon at the top of the page; once you scroll, it blurs out and the full wordmark blurs in.
-function NavBrand() {
+function useScrolled() {
   const [scrolled, setScrolled] = useState(false)
-
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 24)
     update()
     window.addEventListener("scroll", update, { passive: true })
     return () => window.removeEventListener("scroll", update)
   }, [])
+  return scrolled
+}
 
+const links = [
+  ["/experiences", "Experiences"],
+  ["/movies", "Movies"],
+  ["/recipes", "Recipes"],
+  ["/contact", "Contact"],
+] as const
+
+// The icon at the top of the page; once you scroll, it blurs out and the full wordmark blurs in.
+function NavBrand({ scrolled }: { scrolled: boolean }) {
   return (
     <Link
       to="/"
@@ -59,9 +68,88 @@ function NavBrand() {
   )
 }
 
+function MenuButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const bar =
+    "absolute left-1/2 h-0.5 w-5.5 -translate-x-1/2 rounded-full bg-paper transition-[top,rotate,opacity] duration-400 ease-site motion-reduce:transition-none"
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls="mobile-menu"
+      aria-label={open ? "Close menu" : "Open menu"}
+      className="relative -mr-2 size-11 shrink-0 md:hidden"
+    >
+      <span
+        className={`${bar} ${open ? "top-[calc(50%-1px)] rotate-45" : "top-[calc(50%-5px)]"}`}
+      />
+      <span
+        className={`${bar} ${open ? "top-[calc(50%-1px)] -rotate-45" : "top-[calc(50%+3px)]"}`}
+      />
+    </button>
+  )
+}
+
+function MobileMenu({
+  open,
+  account,
+  onClose,
+}: {
+  open: boolean
+  account: readonly [string, string] | null
+  onClose: () => void
+}) {
+  useEffect(() => {
+    if (!open) return
+    lockScroll(true)
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose()
+    window.addEventListener("keydown", onKey)
+    return () => {
+      lockScroll(false)
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [open, onClose])
+
+  const items = account ? [...links, account] : links
+  return (
+    <div
+      id="mobile-menu"
+      inert={!open}
+      className={`fixed inset-0 z-30 flex flex-col bg-black/85 px-6 pt-28 pb-10 backdrop-blur-xl transition-[opacity,visibility] duration-500 ease-site motion-reduce:transition-none md:hidden ${open ? "visible opacity-100" : "invisible opacity-0"}`}
+    >
+      <nav aria-label="Mobile navigation" className="flex flex-col">
+        {items.map(([to, label], i) => (
+          <NavLink
+            key={to}
+            to={to}
+            onClick={onClose}
+            style={{ transitionDelay: open ? `${80 + i * 50}ms` : "0ms" }}
+            className={({ isActive }) =>
+              `border-b border-white/10 py-4 font-display text-4xl font-black tracking-tight uppercase transition-[opacity,translate,filter] duration-600 ease-site motion-reduce:transition-none ${isActive ? "text-paper" : "text-paper/60"} ${open ? "translate-y-0 opacity-100 blur-none" : "translate-y-3 opacity-0 blur-sm"}`
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <Link
+        to="/experiences"
+        onClick={onClose}
+        className={`${pill} mt-auto min-h-14 w-full text-sm`}
+      >
+        <PillFace>Buy tickets</PillFace>
+      </Link>
+    </div>
+  )
+}
+
 export default function App() {
   useSmoothScroll()
   const { me, loading } = useMe()
+  const scrolled = useScrolled()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const account = me ? (["/account", "Account"] as const) : (["/sign-in", "Sign in"] as const)
   const home = useMatch("/")
   const contact = useMatch("/contact")
   const { pathname, key } = useLocation()
@@ -78,40 +166,44 @@ export default function App() {
 
   return (
     <>
-      <div className="supper-site flex min-h-screen flex-col text-neutral-300 selection:bg-paper selection:text-neutral-950">
+      <div className="supper-site flex min-h-screen flex-col overflow-x-clip text-neutral-300 selection:bg-paper selection:text-neutral-950">
         <TvStatic />
         <RgbSplitFilter />
         <div className="supper-header pointer-events-none fixed inset-x-0 top-0 z-40">
           {promotions?.announcement && (
             <AnnouncementBar bar={promotions.announcement} onHeightChange={setBarHeight} />
           )}
-          <header className="grid min-h-[6.18rem] grid-cols-[1fr_auto_1fr] items-center gap-3 px-[max(6.1vw,1.25rem)] font-sans text-paper [text-shadow:0_1px_0.75rem_#0009] *:pointer-events-auto max-md:grid-cols-[1fr_auto] max-md:gap-1.25 max-md:px-3 max-md:pt-2">
-            <NavBrand />
-            <nav
-              className="flex items-center gap-9 max-md:col-span-full max-md:row-start-2 max-md:gap-4 max-md:justify-self-center"
-              aria-label="Main navigation"
-            >
-              <NavItem to="/experiences">Experiences</NavItem>
-              <NavItem to="/movies">Movies</NavItem>
-              <NavItem to="/recipes">Recipes</NavItem>
-              <NavItem to="/contact">Contact</NavItem>
+          <header
+            className={`grid min-h-[6.18rem] grid-cols-[1fr_auto_1fr] items-center gap-3 px-[max(6.1vw,1.25rem)] font-sans text-paper transition-[background-color] duration-500 ease-site [text-shadow:0_1px_0.75rem_#0009] *:pointer-events-auto max-md:min-h-16 max-md:grid-cols-[1fr_auto] max-md:px-4 ${menuOpen ? "max-md:bg-transparent" : scrolled ? "max-md:bg-black/70 max-md:backdrop-blur-md" : ""}`}
+          >
+            <NavBrand scrolled={scrolled || menuOpen} />
+            <nav className="flex items-center gap-9 max-md:hidden" aria-label="Main navigation">
+              {links.map(([to, label]) => (
+                <NavItem key={to} to={to}>
+                  {label}
+                </NavItem>
+              ))}
             </nav>
-            <div className="flex items-center gap-9 justify-self-end max-md:gap-4">
+            <div className="flex items-center gap-9 justify-self-end max-md:gap-2">
               {!loading && (
-                <NavItem to={me ? "/account" : "/sign-in"}>{me ? "Account" : "Sign in"}</NavItem>
+                <span className="max-md:hidden">
+                  <NavItem to={account[0]}>{account[1]}</NavItem>
+                </span>
               )}
               <Link
                 to="/experiences"
-                className={`${pill} min-h-11 px-6 text-[0.86rem] max-md:min-h-9 max-md:px-4 max-md:text-[0.75rem]`}
+                className={`${pill} min-h-11 px-6 text-[0.86rem] max-md:min-h-9 max-md:px-4 max-md:text-[0.75rem] ${menuOpen ? "max-md:invisible" : ""}`}
               >
                 <PillFace>Buy tickets</PillFace>
               </Link>
+              <MenuButton open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} />
             </div>
           </header>
         </div>
+        <MobileMenu open={menuOpen} account={loading ? null : account} onClose={closeMenu} />
         <main
           data-route-root
-          className={`flex-1 transition-[margin-top] duration-700 ease-site motion-reduce:transition-none ${home || contact ? "" : "pt-32 md:pt-24"}`}
+          className={`flex-1 transition-[margin-top] duration-700 ease-site motion-reduce:transition-none ${home || contact ? "" : "pt-20 md:pt-24"}`}
           style={promotions?.announcement ? { marginTop: barHeight } : undefined}
         >
           <Outlet />

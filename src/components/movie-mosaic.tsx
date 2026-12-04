@@ -40,6 +40,7 @@ export default function MovieMosaic({
   headingRef: Ref<HTMLHeadingElement>
 }) {
   const wide = useMedia("(min-width: 64rem)")
+  const narrow = !useMedia("(min-width: 48rem)")
   const still = useMedia("(prefers-reduced-motion: reduce)")
   const columns = wide ? 3 : 2
   const room = wide ? 10 : 6
@@ -70,6 +71,23 @@ export default function MovieMosaic({
       node: <MediaTile item={item} still={still} />,
     })),
   ]
+
+  if (narrow)
+    return (
+      <div className="flex flex-col gap-3">
+        {tiles[0].node}
+        {tiles[1].node}
+        {tiles.length > 2 && (
+          <div className="grid grid-cols-2 gap-3">
+            {tiles.slice(2).map((tile) => (
+              <div key={tile.key} className="flex aspect-square flex-col">
+                {tile.node}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )
 
   const stacks = Array.from({ length: Math.min(columns, tiles.length) }, () => ({
     weight: 0,

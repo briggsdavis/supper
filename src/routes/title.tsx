@@ -32,8 +32,8 @@ export default function Title() {
         data-detail-transition={imageStyle ? true : undefined}
       >
         <Poster url={movie.imageUrl} name={movie.name} style={imageStyle} className="w-full" />
-        <div className="relative aspect-[4/5] md:aspect-auto">
-          <div className="absolute inset-0">
+        <div className="md:relative">
+          <div className="md:absolute md:inset-0">
             <MovieMosaic
               name={movie.name}
               description={movie.description}

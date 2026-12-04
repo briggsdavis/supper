@@ -40,6 +40,12 @@ export function useSmoothScroll() {
   }, [key])
 }
 
+export function lockScroll(locked: boolean) {
+  if (locked) lenis?.stop()
+  else lenis?.start()
+  document.documentElement.style.overflow = locked ? "hidden" : ""
+}
+
 export function smoothScrollTo(element: HTMLElement) {
   if (lenis) lenis.scrollTo(element)
   else element.scrollIntoView({ behavior: "instant" })
