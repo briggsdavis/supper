@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react"
 import { useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
+import { linesSummary } from "../../../convex/tickets.ts"
 import { Empty, Loading } from "../../components/ui.tsx"
 import { longDate } from "../../lib.ts"
 
@@ -18,7 +19,8 @@ export default function AdminGuests() {
     <div>
       <h1 className="font-display text-4xl text-paper">Guest list</h1>
       <p className="mt-2 text-neutral-400">
-        {event && longDate(event.startsAt)} · {seats} seats sold · {inside} checked in
+        {event && (event.comingSoon ? "Coming soon" : longDate(event.startsAt))} · {seats} seats
+        sold · {inside} checked in
       </p>
       <div className="mt-8">
         {guests.length === 0 ? (
@@ -44,7 +46,8 @@ export default function AdminGuests() {
                 </div>
                 <div className="flex items-center gap-6">
                   <span className="text-sm text-neutral-400">
-                    {g.quantity} {g.quantity === 1 ? "seat" : "seats"}
+                    {linesSummary(g.items) ||
+                      `${g.quantity} ${g.quantity === 1 ? "seat" : "seats"}`}
                   </span>
                   <label className="flex items-center gap-2 text-sm">
                     <input

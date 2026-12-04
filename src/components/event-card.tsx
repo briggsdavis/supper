@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from "convex/server"
 import type { api } from "../../convex/_generated/api"
-import { money, shortDate, time, weekday } from "../lib.ts"
+import { priceLabel, showtime } from "../lib.ts"
 import { DetailLink } from "./detail-link.tsx"
 
 export type UpcomingEvent = FunctionReturnType<typeof api.events.upcoming>[number]
@@ -49,11 +49,9 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
               <h3 className="font-display text-xl leading-[1.1] font-black tracking-tight wrap-break-word text-paper uppercase">
                 {name}
               </h3>
-              <p className="mt-1.5 font-mono text-xs text-neutral-200">
-                {weekday(event.startsAt)} {shortDate(event.startsAt)} · {time(event.startsAt)}
-              </p>
+              <p className="mt-1.5 font-mono text-xs text-neutral-200">{showtime(event)}</p>
               <p className="mt-0.5 font-mono text-xs">
-                <span className="text-paper">{money(event.priceCents)}</span>
+                <span className="text-paper">{priceLabel(event)}</span>
                 <span className="text-neutral-400">
                   {" · "}
                   {left > 0 ? `${left} seats left` : "Sold out"}

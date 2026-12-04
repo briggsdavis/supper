@@ -2,7 +2,7 @@ import { useQuery } from "convex/react"
 import { Link } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import { ButtonLink, Empty, Loading } from "../../components/ui.tsx"
-import { money, shortDate, time } from "../../lib.ts"
+import { priceLabel, shortDate, time } from "../../lib.ts"
 
 export default function AdminEvents() {
   const events = useQuery(api.events.all)
@@ -33,14 +33,16 @@ export default function AdminEvents() {
               {events.map((e) => (
                 <tr key={e._id}>
                   <td className="py-3 text-neutral-300">
-                    {shortDate(e.startsAt)} · {time(e.startsAt)}
+                    {e.comingSoon
+                      ? "Coming soon"
+                      : `${shortDate(e.startsAt)} · ${time(e.startsAt)}`}
                   </td>
                   <td className="text-paper">
                     <Link to={`/admin/dinners/${e._id}`} className="hover:underline">
                       {e.title?.name ?? "?"}
                     </Link>
                   </td>
-                  <td>{money(e.priceCents)}</td>
+                  <td>{priceLabel(e)}</td>
                   <td>
                     {e.sold} / {e.capacity}
                   </td>

@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { api } from "../../convex/_generated/api"
+import { linesSummary } from "../../convex/tickets.ts"
 import { RequireAuth, useMe } from "../components/auth.tsx"
 import {
   Alert,
@@ -17,7 +18,7 @@ import {
   Page,
   Poster,
 } from "../components/ui.tsx"
-import { errorText, longDate, time } from "../lib.ts"
+import { errorText, longWhen } from "../lib.ts"
 
 export default function Account() {
   return (
@@ -97,12 +98,11 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
       />
       <div>
         <p className="font-display text-2xl text-paper uppercase">{order.title?.name}</p>
-        <p className="text-sm text-neutral-400">
-          {longDate(order.event.startsAt)} · {time(order.event.startsAt)}
-        </p>
+        <p className="text-sm text-neutral-400">{longWhen(order.event)}</p>
         <p className="text-sm text-neutral-400">{order.event.address}</p>
         <p className="mt-2 text-sm text-paper">
-          {order.quantity} {order.quantity === 1 ? "seat" : "seats"}
+          {linesSummary(order.items) ||
+            `${order.quantity} ${order.quantity === 1 ? "seat" : "seats"}`}
           {order.checkedIn && <span className="text-neutral-500"> · Checked in</span>}
         </p>
         {order.guests && (

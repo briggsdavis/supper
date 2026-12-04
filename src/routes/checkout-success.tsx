@@ -2,9 +2,10 @@ import { useAction, useQuery } from "convex/react"
 import { useEffect } from "react"
 import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import { linesSummary } from "../../convex/tickets.ts"
 import { RequireAuth } from "../components/auth.tsx"
 import { ButtonLink, Heading, Loading, Page } from "../components/ui.tsx"
-import { longDate, time } from "../lib.ts"
+import { longWhen } from "../lib.ts"
 
 export default function CheckoutSuccess() {
   return (
@@ -42,8 +43,9 @@ function Success() {
       <Heading className="uppercase">{order.title?.name ?? "Dinner"}</Heading>
       {order.event && (
         <p className="mt-6 text-lg text-neutral-300">
-          {order.quantity} {order.quantity === 1 ? "seat" : "seats"} ·{" "}
-          {longDate(order.event.startsAt)} · {time(order.event.startsAt)}
+          {linesSummary(order.items) ||
+            `${order.quantity} ${order.quantity === 1 ? "seat" : "seats"}`}{" "}
+          · {longWhen(order.event)}
           <br />
           <span className="text-neutral-400">{order.event.address}</span>
         </p>

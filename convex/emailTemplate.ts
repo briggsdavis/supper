@@ -14,6 +14,8 @@ export function confirmationHtml(o: {
   time: string
   address: string
   seats: number
+  // Per ticket type, e.g. "2 × VIP"; shown under the seat count when given.
+  tickets?: string[]
   guests: string[]
   detailsUrl: string
   copy: EmailCopy
@@ -58,7 +60,7 @@ export function confirmationHtml(o: {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${MONO};font-size:13px;color:#f4efe6;"><tr>
       ${column("When", `${escape(o.date)}<br>${escape(o.time)}`, "33%")}
       ${column("Where", place, "34%")}
-      ${column("Seats", String(o.seats), "33%")}
+      ${column("Seats", [String(o.seats), ...(o.tickets ?? []).map(escape)].join("<br>"), "33%")}
     </tr></table>
   </td></tr>
   <tr><td style="padding:24px 32px 0;"><div style="border-top:1px solid rgba(244,239,230,0.2);"></div></td></tr>

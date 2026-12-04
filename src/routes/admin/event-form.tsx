@@ -4,8 +4,11 @@ import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
+import { ticketTypesOf } from "../../../convex/tickets.ts"
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
 import { errorText, fromZonedInput, toZonedInput } from "../../lib.ts"
+
+const newTypeId = () => Math.random().toString(36).slice(2, 10)
 
 const COURSES = [
   { course: "To start", dish: "" },
@@ -38,10 +41,17 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
   const navigate = useNavigate()
   const [f, setF] = useState({
     titleId: event?.titleId ?? titles[0]._id,
-    startsAt: event ? toZonedInput(event.startsAt) : "",
+    startsAt: event && !event.comingSoon ? toZonedInput(event.startsAt) : "",
+    comingSoon: event?.comingSoon ?? false,
     venue: event?.venue ?? "",
     address: event?.address ?? "",
-    price: event ? String(event.priceCents / 100) : "",
+    ticketTypes: event
+      ? ticketTypesOf(event).map((t) => ({
+          id: t.id,
+          name: t.name,
+          price: String(t.priceCents / 100),
+        }))
+      : [{ id: newTypeId(), name: "General admission", price: "" }],
     capacity: event ? String(event.capacity) : "",
     note: event?.note ?? "",
     categories: event?.categories?.join(", ") ?? "",
@@ -51,6 +61,8 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
+  const setType = (i: number, patch: Partial<(typeof f.ticketTypes)[number]>) =>
+    set({ ticketTypes: f.ticketTypes.map((t, n) => (n === i ? { ...t, ...patch } : t)) })
   const setCourse = (i: number, patch: Partial<(typeof f.menu)[number]>) =>
     set({ menu: f.menu.map((c, n) => (n === i ? { ...c, ...patch } : c)) })
 
@@ -65,10 +77,15 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
           await save({
             id: event?._id,
             titleId: f.titleId,
-            startsAt: fromZonedInput(f.startsAt),
+            startsAt: f.comingSoon ? 0 : fromZonedInput(f.startsAt),
+            comingSoon: f.comingSoon,
             venue: f.venue,
             address: f.address,
-            priceCents: Math.round(Number(f.price) * 100),
+            ticketTypes: f.ticketTypes.map((t) => ({
+              id: t.id,
+              name: t.name,
+              priceCents: Math.round(Number(t.price) * 100),
+            })),
             capacity: Number(f.capacity),
             note: f.note,
             categories: f.categories
@@ -98,14 +115,28 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
           ))}
         </Select>
       </Field>
-      <Field label="Starts" hint="Eastern time">
-        <Input
-          type="datetime-local"
-          value={f.startsAt}
-          onChange={(e) => set({ startsAt: e.target.value })}
-          required
-        />
-      </Field>
+      <div className="space-y-3">
+        {!f.comingSoon && (
+          <Field label="Starts" hint="Eastern time">
+            <Input
+              type="datetime-local"
+              value={f.startsAt}
+              onChange={(e) => set({ startsAt: e.target.value })}
+              required
+            />
+          </Field>
+        )}
+        <label className="flex items-center gap-3 text-neutral-300">
+          <input
+            type="checkbox"
+            checked={f.comingSoon}
+            onChange={(e) => set({ comingSoon: e.target.checked })}
+            className="size-4 accent-[#f4efe6]"
+          />
+          Date coming soon. Shows "Coming soon" instead of a date; tickets go on sale once you set
+          one.
+        </label>
+      </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label="Venue" hint="Optional">
           <Input value={f.venue} onChange={(e) => set({ venue: e.target.value })} />
@@ -113,17 +144,10 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
         <Field label="Address">
           <Input value={f.address} onChange={(e) => set({ address: e.target.value })} required />
         </Field>
-        <Field label="Price per seat ($)">
-          <Input
-            type="number"
-            min="0.5"
-            step="0.01"
-            value={f.price}
-            onChange={(e) => set({ price: e.target.value })}
-            required
-          />
-        </Field>
-        <Field label="Seats">
+        <Field
+          label="Maximum tickets"
+          hint="For the whole dinner, across every ticket type. Each person can buy up to 4."
+        >
           <Input
             type="number"
             min="1"
@@ -133,6 +157,51 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             required
           />
         </Field>
+      </div>
+      <div className="space-y-3">
+        <span className="text-sm text-neutral-400">Ticket types</span>
+        {f.ticketTypes.map((t, i) => (
+          <div key={t.id} className="flex gap-3">
+            <Input
+              value={t.name}
+              onChange={(e) => setType(i, { name: e.target.value })}
+              placeholder="Name, e.g. VIP"
+              aria-label="Ticket type name"
+              maxLength={60}
+              required
+            />
+            <Input
+              type="number"
+              min="0.5"
+              step="0.01"
+              value={t.price}
+              onChange={(e) => setType(i, { price: e.target.value })}
+              placeholder="Price ($)"
+              aria-label={`${t.name || "Ticket type"} price in dollars`}
+              className="w-36"
+              required
+            />
+            <button
+              type="button"
+              className="px-2 text-neutral-500 hover:text-red-300 disabled:opacity-30"
+              onClick={() => set({ ticketTypes: f.ticketTypes.filter((_, n) => n !== i) })}
+              disabled={f.ticketTypes.length === 1}
+              aria-label={`Remove ${t.name || "ticket type"}`}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() =>
+            set({ ticketTypes: [...f.ticketTypes, { id: newTypeId(), name: "", price: "" }] })
+          }
+        >
+          <Plus size={16} aria-hidden="true" />
+          Add ticket type
+        </Button>
       </div>
       <Field
         label="Categories"

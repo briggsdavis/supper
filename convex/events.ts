@@ -4,7 +4,8 @@ import { internal } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { emailOf, isAdmin, requireAdmin, uniqueSlug } from "./lib"
-import { vCourse } from "./schema"
+import { vCourse, vTicketType } from "./schema"
+import { COMING_SOON_AT } from "./tickets"
 import { withPoster } from "./titles"
 
 async function withTitle(ctx: QueryCtx, event: Doc<"events">) {
@@ -77,10 +78,12 @@ export const save = mutation({
   args: {
     id: v.optional(v.id("events")),
     titleId: v.id("titles"),
+    // Ignored when comingSoon is true.
     startsAt: v.number(),
+    comingSoon: v.optional(v.boolean()),
     venue: v.optional(v.string()),
     address: v.string(),
-    priceCents: v.number(),
+    ticketTypes: v.array(vTicketType),
     capacity: v.number(),
     menu: v.array(vCourse),
     note: v.optional(v.string()),
@@ -92,15 +95,32 @@ export const save = mutation({
     await requireAdmin(ctx)
     const title = await ctx.db.get("titles", fields.titleId)
     if (title === null) throw new ConvexError("Pick a title.")
-    if (!Number.isInteger(fields.priceCents) || fields.priceCents < 50)
-      throw new ConvexError("Price must be at least $0.50.")
+    const ticketTypes = fields.ticketTypes.map((t) => ({
+      id: t.id.trim(),
+      name: t.name.trim().slice(0, 60),
+      priceCents: t.priceCents,
+    }))
+    if (ticketTypes.length === 0) throw new ConvexError("Add at least one ticket type.")
+    if (ticketTypes.length > 10) throw new ConvexError("Use at most 10 ticket types.")
+    for (const t of ticketTypes) {
+      if (!t.id || !t.name) throw new ConvexError("Give every ticket type a name.")
+      if (!Number.isInteger(t.priceCents) || t.priceCents < 50)
+        throw new ConvexError(`${t.name}: price must be at least $0.50.`)
+    }
+    if (new Set(ticketTypes.map((t) => t.id)).size !== ticketTypes.length)
+      throw new ConvexError("Ticket types must be distinct.")
+    if (new Set(ticketTypes.map((t) => t.name.toLowerCase())).size !== ticketTypes.length)
+      throw new ConvexError("Give each ticket type a different name.")
     if (!Number.isInteger(fields.capacity) || fields.capacity < 1)
-      throw new ConvexError("Seats must be at least 1.")
+      throw new ConvexError("Maximum tickets must be at least 1.")
+    const comingSoon = fields.comingSoon === true
+    const startsAt = comingSoon ? COMING_SOON_AT : fields.startsAt
+    if (!comingSoon && !Number.isFinite(startsAt)) throw new ConvexError("Pick a date and time.")
     const old = id === undefined ? null : await ctx.db.get("events", id)
     if (id !== undefined && old === null) throw new ConvexError("Dinner not found.")
     const sold = old?.sold ?? 0
     if (fields.capacity < sold) throw new ConvexError(`${sold} seats are already sold.`)
-    const date = new Date(fields.startsAt).toISOString().slice(0, 10)
+    const date = comingSoon ? "coming soon" : new Date(startsAt).toISOString().slice(0, 10)
     const slug =
       old && (old.published || old.sold > 0)
         ? old.slug
@@ -115,6 +135,10 @@ export const save = mutation({
           )
     const doc = {
       ...fields,
+      startsAt,
+      comingSoon: comingSoon || undefined,
+      ticketTypes,
+      priceCents: Math.min(...ticketTypes.map((t) => t.priceCents)),
       slug,
       sold,
       venue: fields.venue?.trim() || undefined,

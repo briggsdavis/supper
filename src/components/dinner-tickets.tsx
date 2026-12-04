@@ -8,22 +8,45 @@ import {
   Plus,
   type Icon,
 } from "@phosphor-icons/react"
-import { useAction, useMutation } from "convex/react"
+import { useAction, useMutation, useQuery } from "convex/react"
 import { useRef, useState, type ReactNode } from "react"
 import { useLocation } from "react-router"
 import { api } from "../../convex/_generated/api"
 import type { Doc } from "../../convex/_generated/dataModel"
+import { isComingSoon, MAX_PER_PERSON, MIN_SEATS, ticketTypesOf } from "../../convex/tickets.ts"
 import { errorText, longDate, time } from "../lib.ts"
 import { useMe } from "./auth.tsx"
 import { Alert, Button, ButtonLink, Field, Input, Textarea } from "./ui.tsx"
 
 type Dinner = Pick<
   Doc<"events">,
-  "_id" | "slug" | "startsAt" | "address" | "capacity" | "sold" | "priceCents" | "published"
+  | "_id"
+  | "slug"
+  | "startsAt"
+  | "comingSoon"
+  | "address"
+  | "capacity"
+  | "sold"
+  | "priceCents"
+  | "ticketTypes"
+  | "published"
 >
 
-const MIN_SEATS = 2
-const MAX_SEATS = 10
+type Counts = Record<string, number>
+// ?tickets=general:2,vip:1 survives the trip through sign-in.
+const parseCounts = (raw: string | null): Counts =>
+  Object.fromEntries(
+    (raw ?? "")
+      .split(",")
+      .map((part) => part.split(":"))
+      .filter(([id, n]) => id && Number.isInteger(Number(n)) && Number(n) > 0)
+      .map(([id, n]) => [id, Number(n)]),
+  )
+const formatCounts = (counts: Counts) =>
+  Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([id, n]) => `${id}:${n}`)
+    .join(",")
 const steps = ["Tickets", "Guests", "Dietary", "Review"]
 
 type Guest = { firstName: string; lastName: string }
@@ -46,12 +69,20 @@ export function DinnerFacts({ dinner }: { dinner: Dinner }) {
   const dateTime = new Date(dinner.startsAt).toISOString()
   return (
     <dl className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-      <Fact label="Date" icon={CalendarBlank}>
-        <time dateTime={dateTime}>{longDate(dinner.startsAt)}</time>
-      </Fact>
-      <Fact label="Time" icon={Clock}>
-        <time dateTime={dateTime}>{time(dinner.startsAt)}</time>
-      </Fact>
+      {isComingSoon(dinner) ? (
+        <Fact label="Date" icon={CalendarBlank}>
+          Date coming soon
+        </Fact>
+      ) : (
+        <>
+          <Fact label="Date" icon={CalendarBlank}>
+            <time dateTime={dateTime}>{longDate(dinner.startsAt)}</time>
+          </Fact>
+          <Fact label="Time" icon={Clock}>
+            <time dateTime={dateTime}>{time(dinner.startsAt)}</time>
+          </Fact>
+        </>
+      )}
       <Fact label="Address" icon={MapPin}>
         {dinner.address}
       </Fact>
@@ -69,14 +100,26 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
   const [guests, setGuests] = useState<Guest[]>([])
   const [hasDiet, setHasDiet] = useState<boolean | null>(null)
   const [diet, setDiet] = useState("")
+  const held = useQuery(api.orders.heldFor, isAuthenticated ? { eventId: dinner._id } : "skip") ?? 0
+  const types = ticketTypesOf(dinner)
   const seatsLeft = Math.max(0, dinner.capacity - dinner.sold)
-  const limit = Math.min(MAX_SEATS, seatsLeft)
-  const [initialQty] = useState(() => {
-    const qty = Number(new URLSearchParams(location.search).get("tickets"))
-    return Number.isInteger(qty) && qty >= MIN_SEATS && qty <= MAX_SEATS ? qty : null
+  const allowed = MAX_PER_PERSON - held
+  const limit = Math.min(allowed, seatsLeft)
+  const [initial] = useState(() => {
+    const counts = parseCounts(new URLSearchParams(location.search).get("tickets"))
+    const total = Object.values(counts).reduce((a, b) => a + b, 0)
+    return total >= MIN_SEATS && total <= MAX_PER_PERSON ? counts : null
   })
-  const [qty, setQty] = useState(initialQty ?? MIN_SEATS)
-  const [step, setStep] = useState(initialQty ? 1 : 0)
+  const [counts, setCounts] = useState<Counts>(
+    () => initial ?? (types.length === 1 ? { [types[0].id]: MIN_SEATS } : {}),
+  )
+  const lines = types
+    .map((t) => ({ ...t, quantity: counts[t.id] ?? 0 }))
+    .filter((l) => l.quantity > 0)
+  const qty = lines.reduce((n, l) => n + l.quantity, 0)
+  const totalCents = lines.reduce((n, l) => n + l.priceCents * l.quantity, 0)
+  const setCount = (id: string, n: number) => setCounts({ ...counts, [id]: Math.max(0, n) })
+  const [step, setStep] = useState(initial ? 1 : 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -90,12 +133,10 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
     next[i] = g
     setGuests(next)
   }
-  const price = dollars.format(dinner.priceCents / 100)
-  const subtotal = dollars.format((dinner.priceCents * qty) / 100)
+  const subtotal = dollars.format(totalCents / 100)
   const returnParams = new URLSearchParams(location.search)
-  returnParams.set("tickets", String(qty))
+  returnParams.set("tickets", formatCounts(counts))
   const signInPath = `/sign-in?next=${encodeURIComponent(`${location.pathname}?${returnParams}`)}`
-  const ticketCount = `${qty} ${qty === 1 ? "ticket" : "tickets"}`
 
   function goTo(next: number) {
     setError(null)
@@ -107,6 +148,17 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
     return <p className="mt-6 text-muted">This dinner already happened.</p>
   }
   if (!dinner.published) return null
+  if (isComingSoon(dinner)) {
+    return <p className="mt-6 text-muted">Tickets go on sale once the date is set.</p>
+  }
+  if (held >= MAX_PER_PERSON || allowed < MIN_SEATS) {
+    return (
+      <p className="mt-6 text-muted">
+        You have {held} tickets for this dinner, the most one person can buy. They're in your
+        account.
+      </p>
+    )
+  }
 
   return (
     <section className="mt-8 max-w-2xl text-paper" aria-label="Ticket checkout">
@@ -142,42 +194,61 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
             {["Select tickets", "Guest names", "Dietary restrictions", "Review your order"][step]}
           </h2>
           {step === 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white/[0.025] px-4 py-5 sm:px-5">
-              <div>
-                <h3 className="text-lg font-semibold">General admission</h3>
-                <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-lg font-semibold tabular-nums">{price}</span>
-                  <span className="text-sm text-muted">
-                    {seatsLeft >= MIN_SEATS ? `${seatsLeft} seats available` : "Sold out"}
-                  </span>
-                </p>
-              </div>
-              <div role="group" aria-label="Ticket quantity" className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  className="size-14 p-0 text-2xl"
-                  aria-label="Remove one ticket"
-                  disabled={qty <= MIN_SEATS}
-                  onClick={() => setQty(Math.max(MIN_SEATS, qty - 1))}
-                >
-                  <Minus size={34} weight="bold" aria-hidden="true" />
-                </Button>
-                <output
-                  aria-label="Selected tickets"
-                  className="grid size-14 place-items-center rounded-md border border-line font-mono text-lg tabular-nums"
-                >
-                  {qty}
-                </output>
-                <Button
-                  type="button"
-                  className="size-14 p-0 text-2xl"
-                  aria-label="Add one ticket"
-                  disabled={qty >= limit}
-                  onClick={() => setQty(qty + 1)}
-                >
-                  <Plus size={34} weight="bold" aria-hidden="true" />
-                </Button>
-              </div>
+            <div className="space-y-3">
+              {types.map((type) => {
+                const n = counts[type.id] ?? 0
+                return (
+                  <div
+                    key={type.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white/[0.025] px-4 py-5 sm:px-5"
+                  >
+                    <div>
+                      <h3 className="text-lg font-semibold">{type.name}</h3>
+                      <p className="mt-2 text-lg font-semibold tabular-nums">
+                        {dollars.format(type.priceCents / 100)}
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={`${type.name} quantity`}
+                      className="flex items-center gap-1.5"
+                    >
+                      <Button
+                        type="button"
+                        className="size-14 p-0 text-2xl"
+                        aria-label={`Remove one ${type.name} ticket`}
+                        disabled={n <= 0}
+                        onClick={() => setCount(type.id, n - 1)}
+                      >
+                        <Minus size={34} weight="bold" aria-hidden="true" />
+                      </Button>
+                      <output
+                        aria-label={`${type.name} tickets selected`}
+                        className="grid size-14 place-items-center rounded-md border border-line font-mono text-lg tabular-nums"
+                      >
+                        {n}
+                      </output>
+                      <Button
+                        type="button"
+                        className="size-14 p-0 text-2xl"
+                        aria-label={`Add one ${type.name} ticket`}
+                        disabled={qty >= limit}
+                        onClick={() => setCount(type.id, n + 1)}
+                      >
+                        <Plus size={34} weight="bold" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+              <p className="text-sm text-muted">
+                {seatsLeft < MIN_SEATS
+                  ? "Sold out."
+                  : held > 0
+                    ? `You have ${held} tickets already. You can add up to ${limit} more.`
+                    : `Choose ${MIN_SEATS} to ${limit} tickets in total. ${MAX_PER_PERSON} per person.`}
+                {seatsLeft >= MIN_SEATS && seatsLeft <= 10 && ` ${seatsLeft} left.`}
+              </p>
             </div>
           )}
           {step === 1 && (
@@ -247,12 +318,17 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
           )}
           {step === 3 && (
             <dl className="space-y-3 rounded-xl border border-line p-4 text-sm">
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                <dt>General admission</dt>
-                <dd className="text-muted">
-                  {ticketCount} · {price} each
-                </dd>
-              </div>
+              {lines.map((l, i) => (
+                <div
+                  key={l.id}
+                  className={`flex flex-wrap justify-between gap-x-4 gap-y-1 ${i > 0 ? "border-t border-line pt-3" : ""}`}
+                >
+                  <dt>{l.name}</dt>
+                  <dd className="text-muted">
+                    {l.quantity} × {dollars.format(l.priceCents / 100)}
+                  </dd>
+                </div>
+              ))}
               {[{ firstName: me?.firstName ?? "", lastName: me?.lastName ?? "" }, ...others].map(
                 (g, i) => (
                   <div
@@ -338,7 +414,7 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                   try {
                     window.location.href = await checkout({
                       eventId: dinner._id,
-                      quantity: qty,
+                      items: lines.map((l) => ({ typeId: l.id, quantity: l.quantity })),
                       guests: others,
                       dietary: hasDiet ? diet : null,
                     })

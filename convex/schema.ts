@@ -3,6 +3,13 @@ import { v } from "convex/values"
 
 export const vKind = v.union(v.literal("movie"), v.literal("show"))
 export const vCourse = v.object({ course: v.string(), dish: v.string() })
+export const vTicketType = v.object({ id: v.string(), name: v.string(), priceCents: v.number() })
+export const vTicketLine = v.object({
+  typeId: v.string(),
+  name: v.string(),
+  priceCents: v.number(),
+  quantity: v.number(),
+})
 export const vOrderStatus = v.union(v.literal("pending"), v.literal("paid"), v.literal("expired"))
 export const vPopupLayout = v.union(
   v.literal("left"),
@@ -86,10 +93,13 @@ export default defineSchema({
     slug: v.string(),
     titleId: v.id("titles"),
     startsAt: v.number(),
+    comingSoon: v.optional(v.boolean()),
     venue: v.optional(v.string()),
     address: v.string(),
+    // Lowest ticket price, for "from $X" listings.
     priceCents: v.number(),
     capacity: v.number(),
+    ticketTypes: v.optional(v.array(vTicketType)),
     sold: v.number(),
     menu: v.array(vCourse),
     note: v.optional(v.string()),
@@ -105,6 +115,7 @@ export default defineSchema({
     userId: v.id("users"),
     eventId: v.id("events"),
     quantity: v.number(),
+    items: v.optional(v.array(vTicketLine)),
     guests: v.optional(v.array(v.object({ firstName: v.string(), lastName: v.string() }))),
     dietary: v.optional(v.string()),
     amountCents: v.number(),
@@ -116,6 +127,7 @@ export default defineSchema({
   })
     .index("by_userId", ["userId"])
     .index("by_eventId", ["eventId"])
+    .index("by_userId_and_eventId", ["userId", "eventId"])
     .index("by_squareOrderId", ["squareOrderId"]),
 
   suggestions: defineTable({

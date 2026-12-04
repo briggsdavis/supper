@@ -166,10 +166,13 @@ function DinnersTile({ dinners }: { dinners?: Dinner[] }) {
                 >
                   <span className="min-w-0">
                     <span className="block font-medium text-paper">
-                      {weekday(dinner.startsAt)} {shortDate(dinner.startsAt)}
+                      {dinner.comingSoon
+                        ? "Coming soon"
+                        : `${weekday(dinner.startsAt)} ${shortDate(dinner.startsAt)}`}
                     </span>
                     <span className="block font-mono text-xs text-neutral-500">
-                      {time(dinner.startsAt)} · {left > 0 ? `${left} seats left` : "Sold out"}
+                      {!dinner.comingSoon && `${time(dinner.startsAt)} · `}
+                      {left > 0 ? `${left} seats left` : "Sold out"}
                     </span>
                   </span>
                   <ArrowRight

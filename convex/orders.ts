@@ -1,5 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server"
-import { ConvexError, v } from "convex/values"
+import { ConvexError, v, type Infer } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server"
@@ -7,12 +7,20 @@ import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
 import { confirmationHtml } from "./emailTemplate"
 import { emailOf, requireUser } from "./lib"
+import {
+  isComingSoon,
+  linesSummary,
+  MAX_PER_PERSON,
+  MIN_SEATS,
+  ticketTypesOf,
+  type TicketLine,
+} from "./tickets"
 import { withPoster } from "./titles"
 import { names } from "./users"
 
+export const vPick = v.object({ typeId: v.string(), quantity: v.number() })
+
 export const HOLD_MS = 33 * 60 * 1000
-export const MIN_SEATS = 2
-export const MAX_SEATS = 10
 export const vGuest = v.object({ firstName: v.string(), lastName: v.string() })
 
 export const mine = query({
@@ -65,80 +73,122 @@ export const squareOrderIdFor = internalQuery({
   },
 })
 
+const reserveArgs = v.object({
+  eventId: v.id("events"),
+  items: v.array(vPick),
+  guests: v.array(vGuest),
+  dietary: v.union(v.string(), v.null()),
+})
+
 export const reserve = internalMutation({
-  args: {
-    eventId: v.id("events"),
-    quantity: v.number(),
-    guests: v.array(vGuest),
-    dietary: v.union(v.string(), v.null()),
-  },
+  args: reserveArgs.fields,
   returns: v.object({
     orderId: v.id("orders"),
     slug: v.string(),
-    unitCents: v.number(),
-    name: v.string(),
+    lines: v.array(v.object({ name: v.string(), quantity: v.number(), priceCents: v.number() })),
     email: v.union(v.string(), v.null()),
     firstName: v.string(),
     lastName: v.string(),
   }),
-  handler: async (ctx, args) => {
-    const userId = await requireUser(ctx)
-    const user = await ctx.db.get("users", userId)
-    const firstName = user?.firstName?.trim()
-    const lastName = user?.lastName?.trim()
-    if (!firstName || !lastName)
-      throw new ConvexError("Add your first and last name before buying tickets.")
-    const event = await ctx.db.get("events", args.eventId)
-    if (event === null || !event.published) throw new ConvexError("This dinner isn't on sale.")
-    if (event.startsAt < Date.now()) throw new ConvexError("This dinner already happened.")
-    if (
-      !Number.isInteger(args.quantity) ||
-      args.quantity < MIN_SEATS ||
-      args.quantity > MAX_SEATS
-    ) {
-      throw new ConvexError(`Pick ${MIN_SEATS} to ${MAX_SEATS} seats.`)
-    }
-    if (args.guests.length !== args.quantity - 1)
-      throw new ConvexError("Add a name for every ticket.")
-    const guests = [
-      { firstName, lastName },
-      ...args.guests.map((g) => {
-        const { firstName, lastName } = names(g)
-        return { firstName, lastName }
-      }),
-    ]
-    const dietary = args.dietary === null ? "" : args.dietary.trim().slice(0, 500)
-    if (args.dietary !== null && !dietary)
-      throw new ConvexError("Tell us about your dietary restrictions.")
-    const left = event.capacity - event.sold
-    if (args.quantity > left)
-      throw new ConvexError(left >= MIN_SEATS ? `Only ${left} seats left.` : "Sold out.")
-    const title = await ctx.db.get("titles", event.titleId)
-    await ctx.db.patch("events", event._id, {
-      sold: event.sold + args.quantity,
-    })
-    const orderId = await ctx.db.insert("orders", {
-      userId,
-      eventId: event._id,
-      quantity: args.quantity,
-      guests,
-      dietary,
-      amountCents: event.priceCents * args.quantity,
-      status: "pending",
-      checkedIn: false,
-    })
-    await ctx.scheduler.runAfter(HOLD_MS, internal.orders.release, { orderId })
-    return {
-      orderId,
-      slug: event.slug,
-      unitCents: event.priceCents,
-      name: `${title?.name ?? "Dinner"}: ${new Date(event.startsAt).toDateString()}`,
-      email: await emailOf(ctx, userId),
-      firstName,
-      lastName,
-    }
-  },
+  handler: async (ctx, args) => reserveTickets(ctx, await requireUser(ctx), args),
 })
+
+// Split from `reserve` so the limits can be checked without a signed-in session.
+export async function reserveTickets(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  args: Infer<typeof reserveArgs>,
+) {
+  const user = await ctx.db.get("users", userId)
+  const firstName = user?.firstName?.trim()
+  const lastName = user?.lastName?.trim()
+  if (!firstName || !lastName)
+    throw new ConvexError("Add your first and last name before buying tickets.")
+  const event = await ctx.db.get("events", args.eventId)
+  if (event === null || !event.published) throw new ConvexError("This dinner isn't on sale.")
+  if (isComingSoon(event)) throw new ConvexError("Tickets for this dinner aren't on sale yet.")
+  if (event.startsAt < Date.now()) throw new ConvexError("This dinner already happened.")
+  const types = ticketTypesOf(event)
+  const lines: TicketLine[] = []
+  for (const pick of args.items) {
+    const type = types.find((t) => t.id === pick.typeId)
+    if (!type) throw new ConvexError("That ticket type isn't available. Refresh and try again.")
+    if (!Number.isInteger(pick.quantity) || pick.quantity < 0)
+      throw new ConvexError("Pick a whole number of tickets.")
+    if (pick.quantity === 0) continue
+    const line = lines.find((l) => l.typeId === type.id)
+    if (line) line.quantity += pick.quantity
+    else
+      lines.push({
+        typeId: type.id,
+        name: type.name,
+        priceCents: type.priceCents,
+        quantity: pick.quantity,
+      })
+  }
+  const quantity = lines.reduce((n, l) => n + l.quantity, 0)
+  const held = await ctx.db
+    .query("orders")
+    .withIndex("by_userId_and_eventId", (q) => q.eq("userId", userId).eq("eventId", event._id))
+    .take(50)
+  // A new checkout replaces this buyer's unfinished one, so backing out of Square never locks them out.
+  for (const o of held) if (o.status === "pending") await releaseOrder(ctx, o._id)
+  const owned = held.filter((o) => o.status === "paid").reduce((n, o) => n + o.quantity, 0)
+  const allowed = MAX_PER_PERSON - owned
+  if (allowed < MIN_SEATS)
+    throw new ConvexError(
+      `You already have ${owned} tickets for this dinner. The limit is ${MAX_PER_PERSON} per person.`,
+    )
+  if (quantity < MIN_SEATS || quantity > allowed)
+    throw new ConvexError(
+      owned
+        ? `You already have ${owned} tickets. You can add ${MIN_SEATS === allowed ? MIN_SEATS : `${MIN_SEATS} to ${allowed}`} more.`
+        : `Pick ${MIN_SEATS} to ${MAX_PER_PERSON} tickets.`,
+    )
+  if (args.guests.length !== quantity - 1) throw new ConvexError("Add a name for every ticket.")
+  const guests = [
+    { firstName, lastName },
+    ...args.guests.map((g) => {
+      const { firstName, lastName } = names(g)
+      return { firstName, lastName }
+    }),
+  ]
+  const dietary = args.dietary === null ? "" : args.dietary.trim().slice(0, 500)
+  if (args.dietary !== null && !dietary)
+    throw new ConvexError("Tell us about your dietary restrictions.")
+  const fresh = (await ctx.db.get("events", event._id)) ?? event
+  const left = fresh.capacity - fresh.sold
+  if (quantity > left)
+    throw new ConvexError(left >= MIN_SEATS ? `Only ${left} seats left.` : "Sold out.")
+  const title = await ctx.db.get("titles", event.titleId)
+  await ctx.db.patch("events", event._id, {
+    sold: fresh.sold + quantity,
+  })
+  const orderId = await ctx.db.insert("orders", {
+    userId,
+    eventId: event._id,
+    quantity,
+    items: lines,
+    guests,
+    dietary,
+    amountCents: lines.reduce((n, l) => n + l.priceCents * l.quantity, 0),
+    status: "pending",
+    checkedIn: false,
+  })
+  await ctx.scheduler.runAfter(HOLD_MS, internal.orders.release, { orderId })
+  return {
+    orderId,
+    slug: event.slug,
+    lines: lines.map((l) => ({
+      name: `${title?.name ?? "Dinner"}, ${new Date(event.startsAt).toDateString()}: ${l.name}`,
+      quantity: l.quantity,
+      priceCents: l.priceCents,
+    })),
+    email: await emailOf(ctx, userId),
+    firstName,
+    lastName,
+  }
+}
 
 export const attachPayment = internalMutation({
   args: {
@@ -157,21 +207,25 @@ export const release = internalMutation({
   args: { orderId: v.id("orders") },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const order = await ctx.db.get("orders", args.orderId)
-    if (order === null || order.status !== "pending") return null
-    await ctx.db.patch("orders", order._id, { status: "expired" })
-    const event = await ctx.db.get("events", order.eventId)
-    if (event)
-      await ctx.db.patch("events", event._id, {
-        sold: Math.max(0, event.sold - order.quantity),
-      })
-    if (order.paymentLinkId)
-      await ctx.scheduler.runAfter(0, internal.square.deactivate, {
-        paymentLinkId: order.paymentLinkId,
-      })
+    await releaseOrder(ctx, args.orderId)
     return null
   },
 })
+
+async function releaseOrder(ctx: MutationCtx, orderId: Id<"orders">) {
+  const order = await ctx.db.get("orders", orderId)
+  if (order === null || order.status !== "pending") return
+  await ctx.db.patch("orders", order._id, { status: "expired" })
+  const event = await ctx.db.get("events", order.eventId)
+  if (event)
+    await ctx.db.patch("events", event._id, {
+      sold: Math.max(0, event.sold - order.quantity),
+    })
+  if (order.paymentLinkId)
+    await ctx.scheduler.runAfter(0, internal.square.deactivate, {
+      paymentLinkId: order.paymentLinkId,
+    })
+}
 
 export const markPaid = internalMutation({
   args: {
@@ -214,7 +268,11 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">) {
     timeStyle: "short",
     timeZone: "America/New_York",
   })
-  const seats = order.quantity === 1 ? "1 seat" : `${order.quantity} seats`
+  const seats = order.items?.length
+    ? linesSummary(order.items)
+    : order.quantity === 1
+      ? "1 seat"
+      : `${order.quantity} seats`
   const zone = { timeZone: "America/New_York" } as const
   const detailsUrl = `${SITE_URL}/experiences/${event.slug}`
   const copy = await emailCopy(ctx, title?.name ?? "Scenes & Supper")
@@ -236,6 +294,7 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">) {
     }),
     address: event.address,
     seats: order.quantity,
+    tickets: order.items?.map((l) => `${l.quantity} × ${l.name}`),
     guests: (order.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`),
     detailsUrl,
   })
@@ -263,3 +322,18 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">) {
     html,
   )
 }
+
+// Paid tickets the signed-in buyer already holds for one dinner.
+export const heldFor = query({
+  args: { eventId: v.id("events") },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx)
+    if (userId === null) return 0
+    const orders = await ctx.db
+      .query("orders")
+      .withIndex("by_userId_and_eventId", (q) => q.eq("userId", userId).eq("eventId", args.eventId))
+      .take(50)
+    return orders.filter((o) => o.status === "paid").reduce((n, o) => n + o.quantity, 0)
+  },
+})

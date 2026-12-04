@@ -3,7 +3,7 @@ import type { FunctionReturnType } from "convex/server"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { api } from "../../convex/_generated/api"
-import { shortDate, time, TODAY, weekday } from "../lib.ts"
+import { showtime as showtimeOf, TODAY } from "../lib.ts"
 import { DetailLink, useImageTransition } from "./detail-link.tsx"
 import HowItWorks from "./how-it-works.tsx"
 import { mono, outlineButton, Reveal, section, sectionTitle } from "./marketing.tsx"
@@ -17,8 +17,7 @@ export function useNowPlaying() {
   return useQuery(api.titles.featured, { after: TODAY })
 }
 
-const showtime = (film: Film) =>
-  `${weekday(film.nextShow.startsAt)} ${shortDate(film.nextShow.startsAt)} · ${time(film.nextShow.startsAt)}`
+const showtime = (film: Film) => showtimeOf(film.nextShow)
 
 function FilmCard({ film }: { film: Film }) {
   return (

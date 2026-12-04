@@ -52,7 +52,11 @@ export const featured = query({
                 return {
                   ...(await withPoster(ctx, t)),
                   recipeName: recipe?.name ?? null,
-                  nextShow: { startsAt: event.startsAt, slug: event.slug },
+                  nextShow: {
+                    startsAt: event.startsAt,
+                    slug: event.slug,
+                    comingSoon: event.comingSoon === true,
+                  },
                 }
               })(),
             ],

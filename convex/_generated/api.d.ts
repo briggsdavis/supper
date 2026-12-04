@@ -26,6 +26,7 @@ import type * as seedMedia from "../seedMedia.js";
 import type * as seo from "../seo.js";
 import type * as square from "../square.js";
 import type * as suggestions from "../suggestions.js";
+import type * as tickets from "../tickets.js";
 import type * as titles from "../titles.js";
 import type * as users from "../users.js";
 
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   seo: typeof seo;
   square: typeof square;
   suggestions: typeof suggestions;
+  tickets: typeof tickets;
   titles: typeof titles;
   users: typeof users;
 }>;

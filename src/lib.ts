@@ -26,6 +26,20 @@ export const time = (ts: number) =>
 export const weekday = (ts: number) =>
   new Date(ts).toLocaleDateString("en-US", { weekday: "short", timeZone: TZ })
 
+type When = { startsAt: number; comingSoon?: boolean }
+// "Sat Dec 19 · 7:30 PM", or "Coming soon" for a dinner without a date yet.
+export const showtime = (e: When) =>
+  e.comingSoon
+    ? "Coming soon"
+    : `${weekday(e.startsAt)} ${shortDate(e.startsAt)} · ${time(e.startsAt)}`
+export const longWhen = (e: When) =>
+  e.comingSoon ? "Coming soon" : `${longDate(e.startsAt)} · ${time(e.startsAt)}`
+// One price, or "From $X" when a dinner has several ticket types.
+export const priceLabel = (e: { priceCents: number; ticketTypes?: { priceCents: number }[] }) =>
+  new Set(e.ticketTypes?.map((t) => t.priceCents)).size > 1
+    ? `From ${money(e.priceCents)}`
+    : money(e.priceCents)
+
 export const TODAY = (() => {
   const d = new Date()
   d.setHours(0, 0, 0, 0)

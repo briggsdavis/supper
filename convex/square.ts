@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action, env, internalAction } from "./_generated/server"
 import { SITE_URL } from "./email"
-import { vGuest } from "./orders"
+import { vGuest, vPick } from "./orders"
 
 const sandbox = env.SQUARE_ENV === "sandbox"
 const API = sandbox ? "https://connect.squareupsandbox.com/v2" : "https://connect.squareup.com/v2"
@@ -47,7 +47,7 @@ async function square<T>(method: string, path: string, body?: unknown): Promise<
 export const checkout = action({
   args: {
     eventId: v.id("events"),
-    quantity: v.number(),
+    items: v.array(vPick),
     guests: v.array(vGuest),
     dietary: v.union(v.string(), v.null()),
   },
@@ -64,13 +64,11 @@ export const checkout = action({
         order: {
           location_id: env.SQUARE_LOCATION_ID,
           reference_id: hold.orderId,
-          line_items: [
-            {
-              name: hold.name,
-              quantity: String(args.quantity),
-              base_price_money: { amount: hold.unitCents, currency: "USD" },
-            },
-          ],
+          line_items: hold.lines.map((l) => ({
+            name: l.name,
+            quantity: String(l.quantity),
+            base_price_money: { amount: l.priceCents, currency: "USD" },
+          })),
         },
         checkout_options: {
           redirect_url: `${SITE_URL}/checkout/success?ref=${hold.orderId}`,

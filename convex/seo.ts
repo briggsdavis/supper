@@ -34,7 +34,7 @@ export const meta = query({
         kind,
         name: title?.name ?? "Dinner",
         movie: title?.name ?? null,
-        startsAt: event.startsAt,
+        startsAt: event.comingSoon ? null : event.startsAt,
         description: title?.synopsis ?? "",
         imageUrl: await poster(title?.posterId),
       }

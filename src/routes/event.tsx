@@ -15,7 +15,9 @@ export default function Event() {
   const { preview, imageStyle, headingRef } = useDetailImage("experiences", slug)
   const event = useQuery(api.events.get, { slug })
   usePageMeta(
-    event ? eventTitle(event.title?.name, longDate(event.startsAt)) : undefined,
+    event
+      ? eventTitle(event.title?.name, event.comingSoon ? "Coming soon" : longDate(event.startsAt))
+      : undefined,
     event?.title?.synopsis,
   )
   if (event === null) return <NotFound what="dinner" />
@@ -27,7 +29,7 @@ export default function Event() {
   const seats = event ? event.capacity - event.sold : 0
   return (
     <Page wide>
-      {event?.published && (
+      {event?.published && !event.comingSoon && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={jsonLd({

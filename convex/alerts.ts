@@ -13,11 +13,13 @@ export const send = internalMutation({
     if (event === null || !event.published) return null
     const title = await ctx.db.get("titles", event.titleId)
     const name = title?.name ?? "a new dinner"
-    const when = new Date(event.startsAt).toLocaleString("en-US", {
-      dateStyle: "full",
-      timeStyle: "short",
-      timeZone: "America/New_York",
-    })
+    const when = event.comingSoon
+      ? "Date coming soon"
+      : new Date(event.startsAt).toLocaleString("en-US", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: "America/New_York",
+        })
     const copy = await emailCopy(ctx, name)
     const page = await ctx.db
       .query("users")

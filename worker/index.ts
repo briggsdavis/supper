@@ -73,7 +73,10 @@ async function pageMeta(env: Env, path: string) {
   if (meta === null) return { ...HOME, found: false }
   const title =
     meta.kind === "event"
-      ? eventTitle(meta.movie ?? undefined, longDate(meta.startsAt ?? 0))
+      ? eventTitle(
+          meta.movie ?? undefined,
+          meta.startsAt === null ? "Coming soon" : longDate(meta.startsAt),
+        )
       : meta.kind === "recipe"
         ? recipeTitle(meta.name, meta.movie ?? undefined)
         : meta.name

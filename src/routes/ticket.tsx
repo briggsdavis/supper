@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import { linesSummary } from "../../convex/tickets.ts"
 import { RequireAuth } from "../components/auth.tsx"
 import { Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { mountTicket } from "../effects/chrome-ticket.ts"
@@ -128,6 +129,11 @@ function MovieTicket({ order }: { order: Order }) {
               {event.venue && <span className="text-paper">{event.venue} · </span>}
               {event.address}
             </p>
+            {(order.items?.length ?? 0) > 1 && (
+              <p className="mt-3 font-mono text-xs text-neutral-300 uppercase">
+                {linesSummary(order.items)}
+              </p>
+            )}
             {guests.length > 0 && (
               <ul className="mt-4 space-y-1 font-mono text-xs text-neutral-300 uppercase">
                 {guests.map((g, i) => (
