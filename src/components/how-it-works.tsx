@@ -108,7 +108,7 @@ export default function HowItWorks() {
                     <p className={`${mono} mt-5 text-muted`}>
                       Step {String(index + 1).padStart(2, "0")}
                     </p>
-                    <h3 className="mt-1 text-2xl md:text-3xl">{step.title}</h3>
+                    <h3 className="mt-1 font-sans text-2xl font-black uppercase md:text-3xl">{step.title}</h3>
                     <p className="mt-2 max-w-md text-sm leading-[1.7] text-muted">{step.text}</p>
                   </article>
                 )
@@ -140,7 +140,7 @@ export default function HowItWorks() {
               {STEPS.map((step, index) => (
                 <li
                   key={step.title}
-                  className={`${mono} transition-colors duration-500 first:text-left last:text-right ${index === active ? "text-paper" : "text-muted/60"} max-sm:text-[0.6rem]`}
+                  className={`${mono} uppercase transition-colors duration-500 first:text-left last:text-right ${index === active ? "text-paper" : "text-muted/60"} max-sm:text-[0.6rem]`}
                 >
                   {step.title}
                 </li>

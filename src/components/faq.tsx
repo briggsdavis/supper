@@ -111,9 +111,9 @@ export default function Faq({ page = false }: { page?: boolean }) {
       <Reveal>
         <Title
           id="faq-title"
-          className={`${sectionTitle} mb-8 text-center text-4xl font-bold uppercase md:text-5xl`}
+          className={`${sectionTitle} mb-8 text-center text-4xl md:text-5xl lg:text-6xl`}
         >
-          Questions, <em className="font-sans font-bold italic">answered.</em>
+          Questions, <em>answered.</em>
         </Title>
       </Reveal>
       <script

@@ -346,7 +346,7 @@ function MealIndex({
               ))}
             </div>
             <div className="pt-4 text-center [text-shadow:0_2px_1rem_#000]">
-              <p className="font-sans text-3xl leading-[1.05] font-black tracking-tight text-paper capitalize md:text-4xl">
+              <p className="font-sans text-3xl leading-[1.05] font-black tracking-tight text-paper uppercase md:text-4xl">
                 {current.name}
               </p>
               {(current.title || current.course) && (
@@ -416,8 +416,7 @@ export default function HomeSections() {
             id="playing-title"
             className={`${sectionTitle} text-center text-4xl md:text-5xl lg:text-6xl`}
           >
-            <span className="font-black tracking-[-0.03em]">NOW</span>{" "}
-            <em className="font-sans font-medium tracking-[-0.03em]">PLAYING.</em>
+            Now <em>playing.</em>
           </h2>
         </Reveal>
         <FilmGallery />
@@ -442,9 +441,9 @@ export default function HomeSections() {
             heading={
               <h2
                 id="menu-title"
-                className={`${sectionTitle} mb-6 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
+                className={`${sectionTitle} mb-6 text-center text-4xl md:text-5xl lg:text-6xl`}
               >
-                Scenes you can <em className="font-sans italic">taste.</em>
+                Scenes you can <em>taste.</em>
               </h2>
             }
             action={
@@ -459,9 +458,9 @@ export default function HomeSections() {
           <>
             <h2
               id="menu-title"
-              className={`${sectionTitle} pt-20 text-center text-4xl uppercase md:text-5xl lg:text-6xl`}
+              className={`${sectionTitle} pt-20 text-center text-4xl md:text-5xl lg:text-6xl`}
             >
-              Scenes you can <em className="font-sans italic">taste.</em>
+              Scenes you can <em>taste.</em>
             </h2>
             <div className="mt-8.5 flex justify-center">
               <Link to="/contact" className={outlineButton}>

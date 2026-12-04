@@ -71,6 +71,9 @@ html.supper-intro {
 
 html.supper-intro .supper-site {
   pointer-events: none;
+  /* The transform makes fixed children (TV static) size to this box; keep it one screen tall. */
+  height: 100vh;
+  overflow: hidden;
   background-color: #000;
   transform-origin: 50vw 50vh;
   transform: scale(0.45);
@@ -536,5 +539,14 @@ html.supper-cursor-on * {
         100% 51% no-repeat,
       radial-gradient(circle var(--notch) at calc(100% - var(--stub-w)) 100%, #0000 98%, #000)
         bottom / 100% 51% no-repeat;
+  }
+}
+
+/* iOS zooms into fields with text under 16px; keep them at 16px on touch screens. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
   }
 }
