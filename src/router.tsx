@@ -27,7 +27,10 @@ export const router = createBrowserRouter([
       { index: true, Component: Home },
       { path: "contact", lazy: () => load(import("./routes/contact.tsx")) },
       { path: "experiences", lazy: () => load(import("./routes/events.tsx")) },
-      { path: "experiences/:slug", lazy: () => load(import("./routes/event.tsx")) },
+      {
+        path: "experiences/:slug",
+        lazy: () => load(import("./routes/event.tsx")),
+      },
       { path: "faq", lazy: () => load(import("./routes/faq.tsx")) },
       { path: "dinners", element: <Moved to="/experiences" /> },
       { path: "dinners/:slug", element: <Moved to="/experiences" /> },
@@ -38,14 +41,32 @@ export const router = createBrowserRouter([
       { path: "titles", element: <Moved to="/movies" /> },
       { path: "titles/:slug", element: <Moved to="/movies" /> },
       { path: "recipes", lazy: () => load(import("./routes/recipes.tsx")) },
-      { path: "recipes/:slug", lazy: () => load(import("./routes/recipe.tsx")) },
+      {
+        path: "recipes/:slug",
+        lazy: () => load(import("./routes/recipe.tsx")),
+      },
       { path: "sign-in", lazy: () => load(import("./routes/sign-in.tsx")) },
-      { path: "sign-in-with-link", lazy: () => load(import("./routes/sign-in-with-link.tsx")) },
-      { path: "preferences", lazy: () => load(import("./routes/preferences.tsx")) },
-      { path: "refund-policy", lazy: () => load(import("./routes/refund-policy.tsx")) },
+      {
+        path: "sign-in-with-link",
+        lazy: () => load(import("./routes/sign-in-with-link.tsx")),
+      },
+      {
+        path: "preferences",
+        lazy: () => load(import("./routes/preferences.tsx")),
+      },
+      {
+        path: "refund-policy",
+        lazy: () => load(import("./routes/refund-policy.tsx")),
+      },
       { path: "account", lazy: () => load(import("./routes/account.tsx")) },
-      { path: "account/tickets/:id", lazy: () => load(import("./routes/ticket.tsx")) },
-      { path: "checkout/success", lazy: () => load(import("./routes/checkout-success.tsx")) },
+      {
+        path: "account/tickets/:id",
+        lazy: () => load(import("./routes/ticket.tsx")),
+      },
+      {
+        path: "checkout/success",
+        lazy: () => load(import("./routes/checkout-success.tsx")),
+      },
       { path: "chromatic", lazy: () => load(import("./routes/chromatic.tsx")) },
       { path: "morphs", lazy: () => load(import("./routes/morphs.tsx")) },
       {
@@ -53,15 +74,42 @@ export const router = createBrowserRouter([
         lazy: () => load(import("./routes/admin/layout.tsx")),
         children: [
           { index: true, element: <Navigate to="/admin/dinners" replace /> },
-          { path: "dinners", lazy: () => load(import("./routes/admin/events.tsx")) },
-          { path: "dinners/new", lazy: () => load(import("./routes/admin/event-form.tsx")) },
-          { path: "dinners/:id", lazy: () => load(import("./routes/admin/event-form.tsx")) },
-          { path: "dinners/:id/guests", lazy: () => load(import("./routes/admin/guests.tsx")) },
-          { path: "movies", lazy: () => load(import("./routes/admin/titles.tsx")) },
-          { path: "movies/new", lazy: () => load(import("./routes/admin/title-form.tsx")) },
-          { path: "movies/:id", lazy: () => load(import("./routes/admin/title-form.tsx")) },
-          { path: "recipes/new", lazy: () => load(import("./routes/admin/recipe-form.tsx")) },
-          { path: "recipes/:id", lazy: () => load(import("./routes/admin/recipe-form.tsx")) },
+          {
+            path: "dinners",
+            lazy: () => load(import("./routes/admin/events.tsx")),
+          },
+          {
+            path: "dinners/new",
+            lazy: () => load(import("./routes/admin/event-form.tsx")),
+          },
+          {
+            path: "dinners/:id",
+            lazy: () => load(import("./routes/admin/event-form.tsx")),
+          },
+          {
+            path: "dinners/:id/guests",
+            lazy: () => load(import("./routes/admin/guests.tsx")),
+          },
+          {
+            path: "movies",
+            lazy: () => load(import("./routes/admin/titles.tsx")),
+          },
+          {
+            path: "movies/new",
+            lazy: () => load(import("./routes/admin/title-form.tsx")),
+          },
+          {
+            path: "movies/:id",
+            lazy: () => load(import("./routes/admin/title-form.tsx")),
+          },
+          {
+            path: "recipes/new",
+            lazy: () => load(import("./routes/admin/recipe-form.tsx")),
+          },
+          {
+            path: "recipes/:id",
+            lazy: () => load(import("./routes/admin/recipe-form.tsx")),
+          },
           {
             path: "announcement-bars",
             lazy: () => load(import("./routes/admin/announcement-bars.tsx")),
@@ -72,15 +120,28 @@ export const router = createBrowserRouter([
               Component: (await import("./routes/admin/announcement-bars.tsx")).EditAnnouncement,
             }),
           },
-          { path: "popups", lazy: () => load(import("./routes/admin/popups.tsx")) },
+          {
+            path: "popups",
+            lazy: () => load(import("./routes/admin/popups.tsx")),
+          },
           {
             path: "popups/:id",
             lazy: async () => ({
               Component: (await import("./routes/admin/popups.tsx")).EditPopup,
             }),
           },
-          { path: "emails", lazy: () => load(import("./routes/admin/emails.tsx")) },
-          { path: "email-text", lazy: () => load(import("./routes/admin/email-text.tsx")) },
+          {
+            path: "emails",
+            lazy: () => load(import("./routes/admin/emails.tsx")),
+          },
+          {
+            path: "how-it-works",
+            lazy: () => load(import("./routes/admin/how-it-works.tsx")),
+          },
+          {
+            path: "email-text",
+            lazy: () => load(import("./routes/admin/email-text.tsx")),
+          },
         ],
       },
       { path: "*", lazy: () => load(import("./routes/missing.tsx")) },

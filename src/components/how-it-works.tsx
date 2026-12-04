@@ -1,39 +1,18 @@
+import { useQuery } from "convex/react"
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
+import { api } from "../../convex/_generated/api"
+import { DEFAULT_STEPS } from "../../convex/howItWorksDefaults.ts"
 import { mono, outlineButton, section, sectionTitle } from "./marketing.tsx"
 import { PillFace } from "./pill.tsx"
-
-const photo = (id: string) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1200&h=900&q=75`
-
-const STEPS = [
-  {
-    title: "Walk in",
-    text: "Check in at the door and step into the world of the film.",
-    image: photo("1517604931442-7e0c8ed2963c"),
-  },
-  {
-    title: "Get your popcorn",
-    text: "Every seat starts with a fresh bag. The trailers are on us.",
-    image: photo("1574267432553-4b4628081c31"),
-  },
-  {
-    title: "Sit down",
-    text: "Find your seat at the table, settle in and let the lights go down.",
-    image: photo("1489599849927-2ee91cede3ba"),
-  },
-  {
-    title: "Watch the movie",
-    text: "Courses come as the scenes come. When it's on screen, it's on your plate.",
-    image: photo("1414235077428-338989a2e8c0"),
-  },
-]
 
 // Pinned while you scroll. Vertical scroll drives a horizontal timeline; the step you reach
 // sharpens in, and the ones on either side blur out.
 export default function HowItWorks() {
   const track = useRef<HTMLDivElement>(null)
   const [progress, setProgress] = useState(0)
+  // Show the original steps while loading so the pinned scroll height doesn't jump.
+  const STEPS = useQuery(api.howItWorks.get) ?? DEFAULT_STEPS
 
   useEffect(() => {
     const element = track.current
@@ -62,7 +41,7 @@ export default function HowItWorks() {
     }
   }, [])
 
-  const last = STEPS.length - 1
+  const last = Math.max(1, STEPS.length - 1)
   const position = progress * last // 0..3, fractional between steps
   const active = Math.round(position)
 
@@ -80,14 +59,16 @@ export default function HowItWorks() {
           <div className="relative [--step:min(64vw,40rem)] max-md:[--step:80vw]">
             <div
               className="flex transition-transform duration-300 ease-out motion-reduce:transition-none"
-              style={{ transform: `translate3d(calc(${-position} * var(--step)), 0, 0)` }}
+              style={{
+                transform: `translate3d(calc(${-position} * var(--step)), 0, 0)`,
+              }}
             >
               {STEPS.map((step, index) => {
                 const raw = Math.min(1, Math.abs(position - index))
                 const distance = Math.max(0, (raw - 0.35) / 0.65) ** 2
                 return (
                   <article
-                    key={step.title}
+                    key={index}
                     aria-current={index === active ? "step" : undefined}
                     className="w-(--step) shrink-0 px-[3vw] first:ml-[calc(50vw-var(--step)/2)]"
                     style={{
@@ -99,7 +80,7 @@ export default function HowItWorks() {
                   >
                     <div className="aspect-4/3 max-h-[42svh] overflow-hidden rounded-media bg-[#1a1818]">
                       <img
-                        src={step.image}
+                        src={step.imageUrl ?? undefined}
                         alt=""
                         loading="lazy"
                         className="h-full w-full object-cover"
@@ -125,9 +106,9 @@ export default function HowItWorks() {
                 className="absolute inset-y-0 left-0 bg-paper"
                 style={{ width: `${progress * 100}%` }}
               />
-              {STEPS.map((step, index) => (
+              {STEPS.map((_, index) => (
                 <span
-                  key={step.title}
+                  key={index}
                   className="absolute top-1/2 size-7 -translate-1/2 overflow-hidden rounded-full border border-line bg-[#050505]"
                   style={{ left: `${(index / last) * 100}%` }}
                 >
@@ -138,10 +119,15 @@ export default function HowItWorks() {
                 </span>
               ))}
             </div>
-            <ol className="mt-4 grid grid-cols-4 text-center">
+            <ol
+              className="mt-4 grid text-center"
+              style={{
+                gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))`,
+              }}
+            >
               {STEPS.map((step, index) => (
                 <li
-                  key={step.title}
+                  key={index}
                   className={`${mono} uppercase transition-colors duration-500 first:text-left last:text-right ${index === active ? "text-paper" : "text-muted/60"} max-sm:text-[0.6rem]`}
                 >
                   {step.title}

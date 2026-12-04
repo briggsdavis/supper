@@ -36,7 +36,7 @@ export const metaText = (description: string | undefined) =>
   (description || DEFAULT_DESCRIPTION).replace(/\s+/g, " ").trim().slice(0, 160)
 
 export const eventTitle = (name: string | undefined, date: string) =>
-  `${name ?? "Dinner"} dinner, ${date}`
+  `${name ?? "Dinner"} Experience, ${date}`
 
 export const recipeTitle = (name: string, movie: string | undefined) =>
   `${name}${movie ? ` from ${movie}` : ""}`

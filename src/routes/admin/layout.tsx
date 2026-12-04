@@ -7,7 +7,11 @@ export default function AdminLayout() {
   const { pathname, search, hash } = useLocation()
   const section = pathname.split("/")[2]
   const pages = [
-    { to: "/admin/dinners", name: "Dinners", current: !section || section === "dinners" },
+    {
+      to: "/admin/dinners",
+      name: "Dinners",
+      current: !section || section === "dinners",
+    },
     {
       to: "/admin/movies",
       name: "Movies & recipes",
@@ -18,9 +22,22 @@ export default function AdminLayout() {
       name: "Announcement bars",
       current: section === "announcement-bars",
     },
+    {
+      to: "/admin/how-it-works",
+      name: "How it works",
+      current: section === "how-it-works",
+    },
     { to: "/admin/popups", name: "Popups", current: section === "popups" },
-    { to: "/admin/emails", name: "Email signups", current: section === "emails" },
-    { to: "/admin/email-text", name: "Email text", current: section === "email-text" },
+    {
+      to: "/admin/emails",
+      name: "Email signups",
+      current: section === "emails",
+    },
+    {
+      to: "/admin/email-text",
+      name: "Email text",
+      current: section === "email-text",
+    },
   ]
 
   return (

@@ -3,12 +3,23 @@ import { v } from "convex/values"
 
 export const vKind = v.union(v.literal("movie"), v.literal("show"))
 export const vCourse = v.object({ course: v.string(), dish: v.string() })
-export const vTicketType = v.object({ id: v.string(), name: v.string(), priceCents: v.number() })
+export const vTicketType = v.object({
+  id: v.string(),
+  name: v.string(),
+  priceCents: v.number(),
+})
 export const vTicketLine = v.object({
   typeId: v.string(),
   name: v.string(),
   priceCents: v.number(),
   quantity: v.number(),
+})
+export const vHowItWorksStep = v.object({
+  title: v.string(),
+  text: v.string(),
+  imageId: v.optional(v.id("_storage")),
+  // Outside image (the original stock photos) when nothing was uploaded.
+  imageUrl: v.optional(v.string()),
 })
 export const vOrderStatus = v.union(v.literal("pending"), v.literal("paid"), v.literal("expired"))
 export const vPopupLayout = v.union(
@@ -36,6 +47,7 @@ export const vPopupFields = {
 
 export default defineSchema({
   announcementBars: defineTable(vAnnouncementFields).index("by_active", ["active"]),
+  howItWorks: defineTable({ steps: v.array(vHowItWorksStep) }),
   emailCopy: defineTable({ text: v.record(v.string(), v.string()) }),
   popups: defineTable({
     ...vPopupFields,

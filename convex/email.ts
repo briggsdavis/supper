@@ -3,7 +3,8 @@ import { components } from "./_generated/api"
 import { env, type MutationCtx } from "./_generated/server"
 
 export const SITE_URL = env.SITE_URL ?? "http://localhost:5173"
-export const FROM = `${env.SENDER_NAME ?? "Scenes and Supper"} <${env.SENDER_EMAIL ?? "hello@scenesandsupper.com"}>`
+// Quoted so the "&" in the name is safe in the From header.
+export const FROM = `"${env.SENDER_NAME ?? "Scenes & Supper"}" <${env.SENDER_EMAIL ?? "hello@scenesandsupper.com"}>`
 
 const resend = new Resend(components.resend, { apiKey: env.RESEND_API_KEY ?? "", testMode: false })
 

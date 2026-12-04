@@ -14,6 +14,8 @@ import type * as email from "../email.js";
 import type * as emailCopy from "../emailCopy.js";
 import type * as emailTemplate from "../emailTemplate.js";
 import type * as events from "../events.js";
+import type * as howItWorks from "../howItWorks.js";
+import type * as howItWorksDefaults from "../howItWorksDefaults.js";
 import type * as http from "../http.js";
 import type * as lib from "../lib.js";
 import type * as limits from "../limits.js";
@@ -43,6 +45,8 @@ declare const fullApi: ApiFromModules<{
   emailCopy: typeof emailCopy;
   emailTemplate: typeof emailTemplate;
   events: typeof events;
+  howItWorks: typeof howItWorks;
+  howItWorksDefaults: typeof howItWorksDefaults;
   http: typeof http;
   lib: typeof lib;
   limits: typeof limits;
