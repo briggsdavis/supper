@@ -379,7 +379,7 @@ function MealIndex({
                           aria-hidden="true"
                           className={`text-[0.6rem] transition-opacity ${on ? "opacity-100" : "opacity-0"}`}
                         >
-                          ▶
+                          {"\u25B6\uFE0E"}
                         </span>
                         <span className="tabular-nums">{String(index + 1).padStart(2, "0")}</span>
                         <span className="truncate pr-6 font-black">{meal.name}</span>

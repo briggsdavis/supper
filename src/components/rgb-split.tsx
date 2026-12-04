@@ -142,8 +142,17 @@ export default function RgbSplitFilter() {
       state.raf = requestAnimationFrame(step)
     }
 
-    const find = (node: EventTarget | null) =>
-      (node as Element | null)?.closest?.<HTMLElement>(ABERRATE) ?? null
+    // A `.supper-aberration-trigger` passes its hover to the `.supper-aberration-part` inside it.
+    const find = (node: EventTarget | null) => {
+      const el = node as Element | null
+      return (
+        el?.closest?.<HTMLElement>(ABERRATE) ??
+        el?.closest?.(".supper-aberration-trigger")?.querySelector<HTMLElement>(
+          ".supper-aberration-part",
+        ) ??
+        null
+      )
+    }
 
     const onOver = (event: PointerEvent) => {
       const el = find(event.target)

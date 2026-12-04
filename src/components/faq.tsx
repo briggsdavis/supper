@@ -75,14 +75,16 @@ function Item({ q, a }: { q: string; a: ReactNode }) {
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
-          className="flex w-full items-center justify-between gap-6 py-5 text-left text-lg tracking-normal text-paper normal-case"
+          className="supper-aberration-trigger flex w-full items-center justify-between gap-6 py-5 text-left text-lg tracking-normal text-paper normal-case"
         >
           {q}
-          <Plus
-            size={20}
-            aria-hidden="true"
-            className={`shrink-0 transition-transform duration-500 ease-site motion-reduce:transition-none ${open ? "rotate-45" : ""}`}
-          />
+          <span className="supper-aberration-part inline-flex shrink-0">
+            <Plus
+              size={20}
+              aria-hidden="true"
+              className={`transition-transform duration-500 ease-site motion-reduce:transition-none ${open ? "rotate-45" : ""}`}
+            />
+          </span>
         </button>
       </h3>
       <div
