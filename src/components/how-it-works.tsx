@@ -108,7 +108,9 @@ export default function HowItWorks() {
                     <p className={`${mono} mt-5 text-muted`}>
                       Step {String(index + 1).padStart(2, "0")}
                     </p>
-                    <h3 className="mt-1 font-sans text-2xl font-black uppercase md:text-3xl">{step.title}</h3>
+                    <h3 className="mt-1 font-sans text-2xl font-black uppercase md:text-3xl">
+                      {step.title}
+                    </h3>
                     <p className="mt-2 max-w-md text-sm leading-[1.7] text-muted">{step.text}</p>
                   </article>
                 )

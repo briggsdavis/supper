@@ -147,9 +147,9 @@ export default function RgbSplitFilter() {
       const el = node as Element | null
       return (
         el?.closest?.<HTMLElement>(ABERRATE) ??
-        el?.closest?.(".supper-aberration-trigger")?.querySelector<HTMLElement>(
-          ".supper-aberration-part",
-        ) ??
+        el
+          ?.closest?.(".supper-aberration-trigger")
+          ?.querySelector<HTMLElement>(".supper-aberration-part") ??
         null
       )
     }
