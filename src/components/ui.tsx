@@ -21,7 +21,7 @@ const BTN = {
 type Variant = keyof typeof BTN
 const btn = (variant: Variant, className?: string) =>
   cx(
-    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium tracking-[0.06em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-black tracking-[0.06em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50",
     BTN[variant],
     className,
   )

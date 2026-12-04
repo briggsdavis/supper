@@ -40,7 +40,7 @@ function Success() {
 
   return (
     <Page className="max-w-xl py-24">
-      <Heading className="uppercase">{order.title?.name ?? "Dinner"}</Heading>
+      <Heading className="font-black uppercase">{order.title?.name ?? "Dinner"}</Heading>
       {order.event && (
         <p className="mt-6 text-lg text-neutral-300">
           {linesSummary(order.items) ||

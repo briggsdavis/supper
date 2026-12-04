@@ -97,7 +97,7 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
         className="w-16 shrink-0 text-xs"
       />
       <div>
-        <p className="font-display text-2xl text-paper uppercase">{order.title?.name}</p>
+        <p className="font-display text-2xl font-black text-paper uppercase">{order.title?.name}</p>
         <p className="text-sm text-neutral-400">{longWhen(order.event)}</p>
         <p className="text-sm text-neutral-400">{order.event.address}</p>
         <p className="mt-2 text-sm text-paper">

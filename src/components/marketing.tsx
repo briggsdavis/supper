@@ -14,7 +14,7 @@ const createContactDisc = (canvas: HTMLCanvasElement) =>
   createChromeCutlery(canvas, "flame", true, () => 1, 0, true, -0.95, 0.12)
 
 export const section = "px-[max(7vw,1.875rem)] max-sm:px-6.25"
-export const sectionTitle = "leading-[1.01] tracking-[-0.075em]"
+export const sectionTitle = "leading-[1.01] tracking-[-0.04em]"
 export const mono = "font-mono text-xs tracking-[0.06em]"
 
 // Every site button is the 3D chrome pill. Wrap the label in <PillFace>.
