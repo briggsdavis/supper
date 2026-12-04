@@ -19,6 +19,24 @@ const FAQS: { q: string; a: ReactNode; text?: string }[] = [
     a: "Often, yes. Tell us when you book or email us at least a week before the dinner and we'll do our best. Some dishes are tied closely to the film, so we can't promise every swap.",
   },
   {
+    q: "Where are the dinners held?",
+    text: "Venues change from dinner to dinner. You'll find the venue, date and time on each dinner's page under Experiences.",
+    a: (
+      <>
+        Venues change from dinner to dinner. You'll find the venue, date and time on each dinner's
+        page under{" "}
+        <Link to="/experiences" className="text-paper underline underline-offset-4">
+          Experiences
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    q: "How do I hear about new dinners?",
+    a: "Sign up for the newsletter at the bottom of any page and we'll email you new dinners, menus and recipes.",
+  },
+  {
     q: "Can I get a refund?",
     text: "Tickets are final, but if we cancel or move a dinner you're covered. Read the full refund policy.",
     a: (

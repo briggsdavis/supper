@@ -346,7 +346,7 @@ function MealIndex({
               ))}
             </div>
             <div className="pt-4 text-center [text-shadow:0_2px_1rem_#000]">
-              <p className="font-sans text-3xl leading-[1.05] font-black tracking-tight text-paper md:text-4xl">
+              <p className="font-sans text-3xl leading-[1.05] font-black tracking-tight text-paper capitalize md:text-4xl">
                 {current.name}
               </p>
               {(current.title || current.course) && (
