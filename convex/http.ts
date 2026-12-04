@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server"
 import { internal } from "./_generated/api"
 import { env, httpAction } from "./_generated/server"
+import { paidCents, type Payment } from "./square"
 
 const http = httpRouter()
 
@@ -37,7 +38,7 @@ http.route({
     }
     const event = JSON.parse(payload) as {
       type?: string
-      data?: { object?: { payment?: { id: string; status: string; order_id?: string } } }
+      data?: { object?: { payment?: Payment } }
     }
     const payment = event.data?.object?.payment
     if (
@@ -48,6 +49,7 @@ http.route({
       await ctx.runMutation(internal.orders.markPaid, {
         squareOrderId: payment.order_id,
         paymentId: payment.id,
+        amountCents: paidCents(payment),
       })
     }
     return new Response(null, { status: 200 })

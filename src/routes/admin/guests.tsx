@@ -30,6 +30,17 @@ export default function AdminGuests() {
                 <div>
                   <p className="text-paper">{g.name || g.email}</p>
                   {g.name && <p className="text-sm text-neutral-500">{g.email}</p>}
+                  {g.guests && g.guests.length > 1 && (
+                    <p className="text-sm text-neutral-500">
+                      {g.guests
+                        .slice(1)
+                        .map((p) => `${p.firstName} ${p.lastName}`)
+                        .join(", ")}
+                    </p>
+                  )}
+                  {g.dietary !== undefined && (
+                    <p className="text-sm text-neutral-400">Dietary: {g.dietary || "None"}</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-6">
                   <span className="text-sm text-neutral-400">

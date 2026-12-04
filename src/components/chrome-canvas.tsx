@@ -20,10 +20,12 @@ export default function ChromeCanvas({
   create,
   className = "",
   viewportPointer = false,
+  resolution = 1,
 }: {
   create: (canvas: HTMLCanvasElement) => ChromeScene | null
   className?: string
   viewportPointer?: boolean
+  resolution?: number
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
 
@@ -40,7 +42,7 @@ export default function ChromeCanvas({
 
     const ro = new ResizeObserver(() => {
       const r = canvas.getBoundingClientRect()
-      const dpr = Math.min(devicePixelRatio, 2)
+      const dpr = Math.min(devicePixelRatio, 2) * resolution
       scene.resize(Math.round(r.width * dpr), Math.round(r.height * dpr))
     })
     ro.observe(canvas)
@@ -54,9 +56,12 @@ export default function ChromeCanvas({
     const light = { x: 0, y: 0 }
     const start = performance.now()
     let raf = 0
+    let last = -Infinity
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
-      if (!visible) return
+      if (!visible || now - last < 32) return
+      const ease = 1 - 0.94 ** Math.min(4, (now - last) / (1000 / 60))
+      last = now
       const rect = canvas.getBoundingClientRect()
       const aspect = rect.width / rect.height
       const t = (now - start) / 1000
@@ -75,8 +80,8 @@ export default function ChromeCanvas({
         tx = Math.cos(t * 0.3) * aspect * 0.5
         ty = Math.sin(t * 0.45) * 0.5
       }
-      light.x += (tx - light.x) * 0.06
-      light.y += (ty - light.y) * 0.06
+      light.x += (tx - light.x) * ease
+      light.y += (ty - light.y) * ease
       scene.render(t, light.x, light.y)
     }
     raf = requestAnimationFrame(frame)
@@ -88,7 +93,7 @@ export default function ChromeCanvas({
       scene.dispose()
       canvas.remove()
     }
-  }, [create, viewportPointer])
+  }, [create, viewportPointer, resolution])
 
   return <div ref={hostRef} className={className} />
 }

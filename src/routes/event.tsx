@@ -7,6 +7,7 @@ import DinnerTickets, { DinnerFacts } from "../components/dinner-tickets.tsx"
 import Suggestions from "../components/suggestions.tsx"
 import { ButtonLink, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { longDate } from "../lib.ts"
+import { eventTitle } from "../page-meta.ts"
 import { jsonLd, usePageMeta } from "../seo.ts"
 
 export default function Event() {
@@ -14,7 +15,7 @@ export default function Event() {
   const { preview, imageStyle, headingRef } = useDetailImage("experiences", slug)
   const event = useQuery(api.events.get, { slug })
   usePageMeta(
-    event ? `${event.title?.name ?? "Dinner"} dinner, ${longDate(event.startsAt)}` : undefined,
+    event ? eventTitle(event.title?.name, longDate(event.startsAt)) : undefined,
     event?.title?.synopsis,
   )
   if (event === null) return <NotFound what="dinner" />

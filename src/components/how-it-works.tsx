@@ -83,7 +83,8 @@ export default function HowItWorks() {
               style={{ transform: `translate3d(calc(${-position} * var(--step)), 0, 0)` }}
             >
               {STEPS.map((step, index) => {
-                const distance = Math.min(1, Math.abs(position - index))
+                const raw = Math.min(1, Math.abs(position - index))
+                const distance = Math.max(0, (raw - 0.35) / 0.65) ** 2
                 return (
                   <article
                     key={step.title}

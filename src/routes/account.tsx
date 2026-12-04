@@ -87,7 +87,7 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
   if (!order.event) return null
   return (
     <Link
-      to={`/experiences/${order.event.slug}`}
+      to={`/account/tickets/${order._id}`}
       className="flex gap-4 rounded-2xl border border-white/10 p-4 hover:border-white/30"
     >
       <Poster
@@ -105,6 +105,11 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
           {order.quantity} {order.quantity === 1 ? "seat" : "seats"}
           {order.checkedIn && <span className="text-neutral-500"> · Checked in</span>}
         </p>
+        {order.guests && (
+          <p className="text-sm text-neutral-400">
+            {order.guests.map((g) => `${g.firstName} ${g.lastName}`).join(", ")}
+          </p>
+        )}
       </div>
     </Link>
   )

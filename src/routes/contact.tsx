@@ -1,6 +1,7 @@
 import type { FormEvent } from "react"
 import { ChromeDisc, solidButton } from "../components/marketing.tsx"
 import { PillFace } from "../components/pill.tsx"
+import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
 const label =
@@ -19,10 +20,7 @@ function openEmailDraft(event: FormEvent<HTMLFormElement>) {
 }
 
 export default function Contact() {
-  usePageMeta(
-    "Contact",
-    "Plan a private screening, ask about a dinner or suggest a film. Get in touch with Scenes & Supper.",
-  )
+  usePageMeta(...PAGES["/contact"])
   return (
     <section className="relative isolate overflow-hidden pt-25 text-paper max-md:pt-28">
       <div className="relative mx-auto grid min-h-[calc(100svh-6.18rem)] max-w-7xl items-center gap-8 px-[max(5vw,1.5rem)] pt-8 pb-14 max-md:min-h-[calc(100svh-6rem)] md:grid-cols-[1.15fr_1fr] lg:gap-14">

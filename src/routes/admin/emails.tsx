@@ -11,7 +11,7 @@ export default function Emails() {
   )
   return (
     <section className="space-y-6">
-      <Heading className="text-4xl md:text-5xl">Emails</Heading>
+      <Heading className="text-4xl md:text-5xl">Email signups</Heading>
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length ? (

@@ -19,7 +19,8 @@ export default function AdminLayout() {
       current: section === "announcement-bars",
     },
     { to: "/admin/popups", name: "Popups", current: section === "popups" },
-    { to: "/admin/emails", name: "Emails", current: section === "emails" },
+    { to: "/admin/emails", name: "Email signups", current: section === "emails" },
+    { to: "/admin/email-text", name: "Email text", current: section === "email-text" },
   ]
 
   return (
@@ -27,7 +28,6 @@ export default function AdminLayout() {
       <Page wide>
         <div className="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
           <aside className="border-b border-line pb-4 md:sticky md:top-26 md:border-r md:border-b-0 md:pr-5 md:pb-0">
-            <p className="mb-3 px-3 font-mono text-xs text-muted">Admin</p>
             <nav aria-label="Admin navigation" className="grid grid-cols-2 gap-1 md:grid-cols-1">
               {pages.map(({ to, name, current }) => (
                 <Link

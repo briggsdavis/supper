@@ -5,3 +5,5 @@ Disallow: /account
 Disallow: /checkout
 Disallow: /preferences
 Disallow: /sign-in-with-link
+
+Sitemap: https://scenesandsupper.com/sitemap.xml

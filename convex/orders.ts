@@ -4,12 +4,16 @@ import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server"
 import { sendEmail, SITE_URL } from "./email"
+import { emailCopy } from "./emailCopy"
+import { confirmationHtml } from "./emailTemplate"
 import { emailOf, requireUser } from "./lib"
 import { withPoster } from "./titles"
-import { hasFullName } from "./users"
+import { names } from "./users"
 
 export const HOLD_MS = 33 * 60 * 1000
+export const MIN_SEATS = 2
 export const MAX_SEATS = 10
+export const vGuest = v.object({ firstName: v.string(), lastName: v.string() })
 
 export const mine = query({
   args: {},
@@ -27,7 +31,11 @@ export const mine = query({
         .map(async (o) => {
           const event = await ctx.db.get("events", o.eventId)
           const title = event && (await ctx.db.get("titles", event.titleId))
-          return { ...o, event, title: title && (await withPoster(ctx, title)) }
+          return {
+            ...o,
+            event,
+            title: title && (await withPoster(ctx, title)),
+          }
         }),
     )
   },
@@ -42,7 +50,7 @@ export const byRef = query({
     if (!order || order.userId !== userId) return null
     const event = await ctx.db.get("events", order.eventId)
     const title = event && (await ctx.db.get("titles", event.titleId))
-    return { ...order, event, title }
+    return { ...order, event, title: title && (await withPoster(ctx, title)) }
   },
 })
 
@@ -58,33 +66,63 @@ export const squareOrderIdFor = internalQuery({
 })
 
 export const reserve = internalMutation({
-  args: { eventId: v.id("events"), quantity: v.number() },
+  args: {
+    eventId: v.id("events"),
+    quantity: v.number(),
+    guests: v.array(vGuest),
+    dietary: v.union(v.string(), v.null()),
+  },
   returns: v.object({
     orderId: v.id("orders"),
     slug: v.string(),
     unitCents: v.number(),
     name: v.string(),
     email: v.union(v.string(), v.null()),
+    firstName: v.string(),
+    lastName: v.string(),
   }),
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx)
-    if (!hasFullName(await ctx.db.get("users", userId)))
+    const user = await ctx.db.get("users", userId)
+    const firstName = user?.firstName?.trim()
+    const lastName = user?.lastName?.trim()
+    if (!firstName || !lastName)
       throw new ConvexError("Add your first and last name before buying tickets.")
     const event = await ctx.db.get("events", args.eventId)
     if (event === null || !event.published) throw new ConvexError("This dinner isn't on sale.")
     if (event.startsAt < Date.now()) throw new ConvexError("This dinner already happened.")
-    if (!Number.isInteger(args.quantity) || args.quantity < 1 || args.quantity > MAX_SEATS) {
-      throw new ConvexError(`Pick 1 to ${MAX_SEATS} seats.`)
+    if (
+      !Number.isInteger(args.quantity) ||
+      args.quantity < MIN_SEATS ||
+      args.quantity > MAX_SEATS
+    ) {
+      throw new ConvexError(`Pick ${MIN_SEATS} to ${MAX_SEATS} seats.`)
     }
+    if (args.guests.length !== args.quantity - 1)
+      throw new ConvexError("Add a name for every ticket.")
+    const guests = [
+      { firstName, lastName },
+      ...args.guests.map((g) => {
+        const { firstName, lastName } = names(g)
+        return { firstName, lastName }
+      }),
+    ]
+    const dietary = args.dietary === null ? "" : args.dietary.trim().slice(0, 500)
+    if (args.dietary !== null && !dietary)
+      throw new ConvexError("Tell us about your dietary restrictions.")
     const left = event.capacity - event.sold
     if (args.quantity > left)
-      throw new ConvexError(left > 0 ? `Only ${left} seats left.` : "Sold out.")
+      throw new ConvexError(left >= MIN_SEATS ? `Only ${left} seats left.` : "Sold out.")
     const title = await ctx.db.get("titles", event.titleId)
-    await ctx.db.patch("events", event._id, { sold: event.sold + args.quantity })
+    await ctx.db.patch("events", event._id, {
+      sold: event.sold + args.quantity,
+    })
     const orderId = await ctx.db.insert("orders", {
       userId,
       eventId: event._id,
       quantity: args.quantity,
+      guests,
+      dietary,
       amountCents: event.priceCents * args.quantity,
       status: "pending",
       checkedIn: false,
@@ -96,12 +134,18 @@ export const reserve = internalMutation({
       unitCents: event.priceCents,
       name: `${title?.name ?? "Dinner"}: ${new Date(event.startsAt).toDateString()}`,
       email: await emailOf(ctx, userId),
+      firstName,
+      lastName,
     }
   },
 })
 
 export const attachPayment = internalMutation({
-  args: { orderId: v.id("orders"), squareOrderId: v.string(), paymentLinkId: v.string() },
+  args: {
+    orderId: v.id("orders"),
+    squareOrderId: v.string(),
+    paymentLinkId: v.string(),
+  },
   returns: v.null(),
   handler: async (ctx, { orderId, ...fields }) => {
     await ctx.db.patch("orders", orderId, fields)
@@ -118,7 +162,9 @@ export const release = internalMutation({
     await ctx.db.patch("orders", order._id, { status: "expired" })
     const event = await ctx.db.get("events", order.eventId)
     if (event)
-      await ctx.db.patch("events", event._id, { sold: Math.max(0, event.sold - order.quantity) })
+      await ctx.db.patch("events", event._id, {
+        sold: Math.max(0, event.sold - order.quantity),
+      })
     if (order.paymentLinkId)
       await ctx.scheduler.runAfter(0, internal.square.deactivate, {
         paymentLinkId: order.paymentLinkId,
@@ -128,7 +174,11 @@ export const release = internalMutation({
 })
 
 export const markPaid = internalMutation({
-  args: { squareOrderId: v.string(), paymentId: v.string() },
+  args: {
+    squareOrderId: v.string(),
+    paymentId: v.string(),
+    amountCents: v.optional(v.number()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const order = await ctx.db
@@ -139,8 +189,14 @@ export const markPaid = internalMutation({
     const event = await ctx.db.get("events", order.eventId)
     if (event === null) return null
     if (order.status === "expired")
-      await ctx.db.patch("events", event._id, { sold: event.sold + order.quantity })
-    await ctx.db.patch("orders", order._id, { status: "paid", paymentId: args.paymentId })
+      await ctx.db.patch("events", event._id, {
+        sold: event.sold + order.quantity,
+      })
+    await ctx.db.patch("orders", order._id, {
+      status: "paid",
+      paymentId: args.paymentId,
+      ...(args.amountCents !== undefined && { amountCents: args.amountCents }),
+    })
     await confirmationEmail(ctx, order._id)
     return null
   },
@@ -159,21 +215,51 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">) {
     timeZone: "America/New_York",
   })
   const seats = order.quantity === 1 ? "1 seat" : `${order.quantity} seats`
+  const zone = { timeZone: "America/New_York" } as const
+  const detailsUrl = `${SITE_URL}/experiences/${event.slug}`
+  const copy = await emailCopy(ctx, title?.name ?? "Scenes & Supper")
+  const html = confirmationHtml({
+    copy,
+    siteUrl: SITE_URL,
+    name: title?.name ?? "Scenes & Supper",
+    posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+    date: new Date(event.startsAt).toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      ...zone,
+    }),
+    time: new Date(event.startsAt).toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      ...zone,
+    }),
+    address: event.address,
+    seats: order.quantity,
+    guests: (order.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`),
+    detailsUrl,
+  })
   await sendEmail(
     ctx,
     email,
-    `You're in: ${title?.name ?? "Scenes and Supper"}`,
+    copy.confirmSubject,
     [
-      `You have ${seats} for ${title?.name ?? "our next dinner"}.`,
+      `${copy.confirmHeading} ${title?.name ?? "our next dinner"}: ${seats}.`,
+      "",
+      copy.confirmIntro,
       "",
       `When: ${when}`,
       `Where: ${event.address}`,
+      ...(order.guests
+        ? ["", copy.confirmGuests, ...order.guests.map((g) => `${g.firstName} ${g.lastName}`)]
+        : []),
       "",
-      `Details: ${SITE_URL}/experiences/${event.slug}`,
-      `Your tickets: ${SITE_URL}/account`,
+      `${copy.confirmDetails}: ${detailsUrl}`,
+      `${copy.confirmButton}: ${SITE_URL}/account`,
       "",
-      "See you at the table.",
+      copy.confirmSignoff,
     ].join("\n"),
     `order-${order._id}`,
+    html,
   )
 }

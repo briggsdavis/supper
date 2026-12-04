@@ -88,18 +88,18 @@ export default function App() {
           <header className="grid min-h-[6.18rem] grid-cols-[1fr_auto_1fr] items-center gap-3 px-[max(6.1vw,1.25rem)] font-sans text-paper [text-shadow:0_1px_0.75rem_#0009] *:pointer-events-auto max-md:grid-cols-[1fr_auto] max-md:gap-1.25 max-md:px-3 max-md:pt-2">
             <NavBrand />
             <nav
-              className="flex items-center gap-9 max-md:col-span-full max-md:row-start-2 max-md:gap-6 max-md:justify-self-center"
+              className="flex items-center gap-9 max-md:col-span-full max-md:row-start-2 max-md:gap-4 max-md:justify-self-center"
               aria-label="Main navigation"
             >
               <NavItem to="/experiences">Experiences</NavItem>
               <NavItem to="/movies">Movies</NavItem>
               <NavItem to="/recipes">Recipes</NavItem>
+              <NavItem to="/contact">Contact</NavItem>
             </nav>
             <div className="flex items-center gap-9 justify-self-end max-md:gap-4">
               {!loading && (
                 <NavItem to={me ? "/account" : "/sign-in"}>{me ? "Account" : "Sign in"}</NavItem>
               )}
-              <NavItem to="/contact">Contact</NavItem>
               <Link
                 to="/experiences"
                 className={`${pill} min-h-11 px-6 text-[0.86rem] max-md:min-h-9 max-md:px-4 max-md:text-[0.75rem]`}

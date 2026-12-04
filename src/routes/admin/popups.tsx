@@ -21,6 +21,7 @@ import {
   Select,
   Textarea,
 } from "../../components/ui.tsx"
+import { shrinkImage } from "../../image.ts"
 import { errorText } from "../../lib.ts"
 
 const path = "/admin/popups"
@@ -124,10 +125,11 @@ function PopupForm({ popup }: { popup: Popup | null }) {
     let image: Id<"_storage"> | null | undefined = removeImage ? null : undefined
     if (file && fields.layout !== "none") {
       if (uploaded.current?.file !== file) {
+        const small = await shrinkImage(file, 1600)
         const response = await fetch(await upload(), {
           method: "POST",
-          headers: { "Content-Type": file.type },
-          body: file,
+          headers: { "Content-Type": small.type },
+          body: small,
         })
         if (!response.ok) throw new Error("Image upload failed")
         const { storageId } = (await response.json()) as { storageId: Id<"_storage"> }

@@ -1,4 +1,5 @@
 import { v } from "convex/values"
+import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery } from "./_generated/server"
 
 const TITLES = [
@@ -361,5 +362,64 @@ export const hasPoster = internalQuery({
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .unique()
     return title === null || title.posterId !== undefined
+  },
+})
+
+export const largeImages = internalQuery({
+  args: { minBytes: v.number() },
+  returns: v.array(
+    v.object({
+      table: v.union(v.literal("titles"), v.literal("recipes"), v.literal("popups")),
+      id: v.string(),
+      storageId: v.id("_storage"),
+      url: v.string(),
+      size: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const found: {
+      table: "titles" | "recipes" | "popups"
+      id: string
+      storageId: Id<"_storage">
+      url: string
+      size: number
+    }[] = []
+    const check = async (
+      table: "titles" | "recipes" | "popups",
+      id: string,
+      storageId: Id<"_storage"> | undefined,
+    ) => {
+      if (!storageId) return
+      const file = await ctx.db.system.get("_storage", storageId)
+      const url = await ctx.storage.getUrl(storageId)
+      if (file && url && file.size >= args.minBytes)
+        found.push({ table, id, storageId, url, size: file.size })
+    }
+    for await (const t of ctx.db.query("titles")) await check("titles", t._id, t.posterId)
+    for await (const r of ctx.db.query("recipes")) await check("recipes", r._id, r.imageId)
+    for await (const p of ctx.db.query("popups")) await check("popups", p._id, p.imageId)
+    return found
+  },
+})
+
+export const replaceImage = internalMutation({
+  args: {
+    table: v.union(v.literal("titles"), v.literal("recipes"), v.literal("popups")),
+    id: v.string(),
+    from: v.id("_storage"),
+    to: v.id("_storage"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const field = args.table === "titles" ? "posterId" : "imageId"
+    const id = ctx.db.normalizeId(args.table, args.id)
+    const doc = id && (await ctx.db.get(args.table, id))
+    if (!id || !doc || (doc as Record<string, unknown>)[field] !== args.from) {
+      await ctx.storage.delete(args.to)
+      return null
+    }
+    await ctx.db.patch(args.table, id, { [field]: args.to })
+    await ctx.storage.delete(args.from)
+    return null
   },
 })

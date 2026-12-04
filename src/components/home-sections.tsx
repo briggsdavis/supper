@@ -77,11 +77,11 @@ function FilmGallery() {
 
   if (!films || !rolodex)
     return (
-      <div className="grid grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3">
+      <div className="flex flex-wrap justify-center gap-4 max-md:gap-3">
         {films?.map((film) => (
           <Reveal
             key={film._id}
-            className="supper-film-card relative min-w-0 focus-within:z-10 hover:z-10"
+            className="supper-film-card relative w-[calc((100%-3rem)/4)] min-w-0 focus-within:z-10 hover:z-10 max-md:w-[calc((100%-0.75rem)/2)]"
           >
             <FilmCard film={film} />
           </Reveal>
@@ -190,7 +190,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
 
   return (
     <section
-      aria-labelledby="hero-playing-title"
+      aria-label="Now playing"
       aria-roledescription="carousel"
       className={`flex flex-col items-center ${className}`}
       onPointerEnter={() => setPaused(true)}
@@ -199,12 +199,6 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
       onFocus={(event) => setPaused(event.target.matches(":focus-visible"))}
       onBlur={() => setPaused(false)}
     >
-      <h2
-        id="hero-playing-title"
-        className={`${mono} mb-5 font-semibold tracking-[0.2em] text-paper uppercase`}
-      >
-        Now Playing
-      </h2>
       <div className="relative aspect-4/5 h-[min(50.6svh,29.9rem)] perspective-[80rem] max-md:h-[min(39.1svh,21.85rem)]">
         {films.map((film, index) => {
           const slot = slotOf((index - active + count) % count, count)
@@ -256,7 +250,7 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
 export function HomeIntro() {
   return (
     <section
-      className={`${section} relative z-10 grid min-h-[75svh] grid-cols-[1fr_50svh_1fr] items-center gap-x-12 pt-25 pb-12 text-paper [text-shadow:0_2px_1rem_#000,0_0_1.75rem_#000] max-sm:min-h-[84svh] max-sm:grid-cols-1 max-sm:content-center max-sm:pt-22`}
+      className={`${section} relative z-10 grid min-h-[75svh] grid-cols-[1fr_50svh_1fr] items-center gap-x-12 pt-22 pb-12 text-paper [text-shadow:0_2px_1rem_#000,0_0_1.75rem_#000] max-sm:min-h-[84svh] max-sm:grid-cols-1 max-sm:content-center sm:pt-0 sm:pb-[25svh]`}
       aria-labelledby="intro-title"
     >
       <Reveal className="col-start-1 justify-self-end text-right max-sm:justify-self-start max-sm:text-left">
@@ -418,7 +412,10 @@ export default function HomeSections() {
         aria-labelledby="playing-title"
       >
         <Reveal className="mb-13.75 max-sm:mb-9">
-          <h2 id="playing-title" className={`${sectionTitle} text-4xl md:text-5xl lg:text-6xl`}>
+          <h2
+            id="playing-title"
+            className={`${sectionTitle} text-center text-4xl md:text-5xl lg:text-6xl`}
+          >
             <span className="font-black tracking-[-0.03em]">NOW</span>{" "}
             <em className="font-sans font-medium tracking-[-0.03em]">PLAYING.</em>
           </h2>

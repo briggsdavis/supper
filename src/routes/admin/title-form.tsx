@@ -16,6 +16,7 @@ import {
   Select,
   Textarea,
 } from "../../components/ui.tsx"
+import { shrinkImage } from "../../image.ts"
 import { errorText } from "../../lib.ts"
 
 type Title = NonNullable<FunctionReturnType<typeof api.titles.byId>>
@@ -47,9 +48,10 @@ function Form({ title }: { title: Title | null }) {
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
 
-  const upload = async (file: File) => {
+  const upload = async (original: File) => {
     setBusy(true)
     try {
+      const file = await shrinkImage(original)
       const res = await fetch(await uploadUrl(), {
         method: "POST",
         headers: { "Content-Type": file.type },

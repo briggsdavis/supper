@@ -111,14 +111,15 @@ export default function Home() {
       <IntroChrome />
       <section ref={heroRef} className="relative" aria-labelledby="hero-title">
         <div
-          className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black_65%,transparent)] mix-blend-screen"
+          className="pointer-events-none absolute inset-0 z-0 [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
           aria-hidden="true"
         >
           <div className="sticky top-0 h-svh overflow-hidden">
             <div className="absolute inset-0 md:left-1/3 md:translate-x-[calc(var(--morph,0)*-25%)]">
               <ChromeCanvas
                 create={createHeroCutlery}
-                className="absolute inset-0 scale-90 opacity-80"
+                className="absolute inset-0 scale-90"
+                resolution={0.5}
               />
             </div>
           </div>

@@ -5,16 +5,14 @@ import { api } from "../../convex/_generated/api"
 import { detailColumns, useDetailImage } from "../components/detail-link.tsx"
 import { Loading, NotFound, Page } from "../components/ui.tsx"
 import { host, youtubeId } from "../lib.ts"
+import { recipeTitle } from "../page-meta.ts"
 import { jsonLd, usePageMeta } from "../seo.ts"
 
 export default function Recipe() {
   const { slug = "" } = useParams()
   const { preview, imageStyle, headingRef } = useDetailImage("recipes", slug)
   const recipe = useQuery(api.recipes.get, { slug })
-  usePageMeta(
-    recipe ? `${recipe.name}${recipe.title ? ` from ${recipe.title.name}` : ""}` : undefined,
-    recipe?.summary,
-  )
+  usePageMeta(recipe ? recipeTitle(recipe.name, recipe.title?.name) : undefined, recipe?.summary)
   if (recipe === null) return <NotFound what="recipe" />
   if (!recipe && !preview) return <Loading />
   const yt = youtubeId(recipe?.videoUrl)

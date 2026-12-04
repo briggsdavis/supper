@@ -6,6 +6,7 @@ import ChromeArrow from "../components/chrome-arrow.tsx"
 import { DetailLink } from "../components/detail-link.tsx"
 import { Empty, Heading, Input, Loading, Page, Select } from "../components/ui.tsx"
 import { youtubeId } from "../lib.ts"
+import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
 const COURSES = ["To start", "Main", "Dessert", "Drink"]
@@ -17,10 +18,7 @@ export default function Recipes() {
   const movie = params.get("movie") ?? ""
   const view = params.get("view") === "list" ? "list" : "gallery"
   const recipes = useQuery(api.recipes.list)
-  usePageMeta(
-    "Recipes",
-    "Every dish from every Scenes & Supper dinner, with ingredients and steps. Search by movie and cook it at home.",
-  )
+  usePageMeta(...PAGES["/recipes"])
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params)

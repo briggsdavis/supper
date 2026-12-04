@@ -13,10 +13,11 @@ export async function sendEmail(
   subject: string,
   text: string,
   key: string,
+  html?: string,
 ) {
   if (!env.RESEND_API_KEY) {
     console.warn(`RESEND_API_KEY is not set. Skipped "${subject}" to ${to}.`)
     return
   }
-  await resend.sendEmail(ctx, { from: FROM, to, subject, text, idempotencyKey: key })
+  await resend.sendEmail(ctx, { from: FROM, to, subject, text, html, idempotencyKey: key })
 }

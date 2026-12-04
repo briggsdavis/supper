@@ -1,8 +1,5 @@
 import { useEffect } from "react"
-
-const SITE = "Scenes & Supper"
-const DEFAULT_DESCRIPTION =
-  "Scenes & Supper screens a film and cooks the food you see on screen. Every course lands with its scene. Book a dinner, browse movies and cook the recipes at home."
+import { fullTitle, metaText } from "./page-meta.ts"
 
 function setMeta(selector: string, attr: "name" | "property", key: string, content: string) {
   let tag = document.head.querySelector<HTMLMetaElement>(selector)
@@ -19,10 +16,8 @@ function setMeta(selector: string, attr: "name" | "property", key: string, conte
 export function usePageMeta(title: string | undefined, description?: string) {
   useEffect(() => {
     if (title === undefined) return
-    const full = title
-      ? `${title} | ${SITE}`
-      : `${SITE} | Dinner and a movie, served scene by scene`
-    const text = (description || DEFAULT_DESCRIPTION).replace(/\s+/g, " ").trim().slice(0, 160)
+    const full = fullTitle(title)
+    const text = metaText(description)
     document.title = full
     setMeta('meta[name="description"]', "name", "description", text)
     setMeta('meta[property="og:title"]', "property", "og:title", full)

@@ -2,11 +2,10 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action, env, internalAction } from "./_generated/server"
 import { SITE_URL } from "./email"
+import { vGuest } from "./orders"
 
-const API =
-  env.SQUARE_ENV === "sandbox"
-    ? "https://connect.squareupsandbox.com/v2"
-    : "https://connect.squareup.com/v2"
+const sandbox = env.SQUARE_ENV === "sandbox"
+const API = sandbox ? "https://connect.squareupsandbox.com/v2" : "https://connect.squareup.com/v2"
 
 type Money = { amount: number; currency: string }
 type SquareOrder = {
@@ -15,7 +14,15 @@ type SquareOrder = {
   tenders?: { id: string; payment_id?: string }[]
   net_amount_due_money?: Money
 }
-type Payment = { id: string; status: string; order_id?: string }
+export type Payment = {
+  id: string
+  status: string
+  order_id?: string
+  total_money?: Money
+  amount_money?: Money
+}
+
+export const paidCents = (p: Payment) => (p.total_money ?? p.amount_money)?.amount
 
 async function square<T>(method: string, path: string, body?: unknown): Promise<T> {
   const key = env.SQUARE_ACCESS_TOKEN
@@ -38,7 +45,12 @@ async function square<T>(method: string, path: string, body?: unknown): Promise<
 }
 
 export const checkout = action({
-  args: { eventId: v.id("events"), quantity: v.number() },
+  args: {
+    eventId: v.id("events"),
+    quantity: v.number(),
+    guests: v.array(vGuest),
+    dietary: v.union(v.string(), v.null()),
+  },
   returns: v.string(),
   handler: async (ctx, args): Promise<string> => {
     if (!env.SQUARE_ACCESS_TOKEN || !env.SQUARE_LOCATION_ID)
@@ -63,8 +75,20 @@ export const checkout = action({
         checkout_options: {
           redirect_url: `${SITE_URL}/checkout/success?ref=${hold.orderId}`,
           ask_for_shipping_address: false,
+          enable_coupon: true,
+          accepted_payment_methods: sandbox
+            ? undefined
+            : {
+                apple_pay: true,
+                google_pay: true,
+                cash_app_pay: true,
+                afterpay_clearpay: true,
+              },
         },
-        ...(hold.email && { pre_populated_data: { buyer_email: hold.email } }),
+        pre_populated_data: {
+          buyer_email: hold.email ?? undefined,
+          buyer_address: { first_name: hold.firstName, last_name: hold.lastName },
+        },
       })
       await ctx.runMutation(internal.orders.attachPayment, {
         orderId: hold.orderId,
@@ -92,7 +116,11 @@ export const confirm = action({
       if (!tender.payment_id) continue
       const { payment } = await square<{ payment: Payment }>("GET", `payments/${tender.payment_id}`)
       if (payment.status === "COMPLETED") {
-        await ctx.runMutation(internal.orders.markPaid, { squareOrderId, paymentId: payment.id })
+        await ctx.runMutation(internal.orders.markPaid, {
+          squareOrderId,
+          paymentId: payment.id,
+          amountCents: paidCents(payment),
+        })
         break
       }
     }

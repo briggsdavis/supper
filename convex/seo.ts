@@ -1,0 +1,91 @@
+import { v } from "convex/values"
+import type { Id } from "./_generated/dataModel"
+import { query } from "./_generated/server"
+
+const vMeta = v.union(
+  v.null(),
+  v.object({
+    kind: v.union(v.literal("event"), v.literal("title"), v.literal("recipe")),
+    name: v.string(),
+    movie: v.union(v.string(), v.null()),
+    startsAt: v.union(v.number(), v.null()),
+    description: v.string(),
+    imageUrl: v.union(v.string(), v.null()),
+  }),
+)
+
+export const meta = query({
+  args: {
+    kind: v.union(v.literal("event"), v.literal("title"), v.literal("recipe")),
+    slug: v.string(),
+  },
+  returns: vMeta,
+  handler: async (ctx, { kind, slug }) => {
+    const poster = async (id: Id<"_storage"> | undefined) =>
+      id ? await ctx.storage.getUrl(id) : null
+    if (kind === "event") {
+      const event = await ctx.db
+        .query("events")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .unique()
+      if (!event?.published) return null
+      const title = await ctx.db.get("titles", event.titleId)
+      return {
+        kind,
+        name: title?.name ?? "Dinner",
+        movie: title?.name ?? null,
+        startsAt: event.startsAt,
+        description: title?.synopsis ?? "",
+        imageUrl: await poster(title?.posterId),
+      }
+    }
+    if (kind === "title") {
+      const title = await ctx.db
+        .query("titles")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .unique()
+      if (!title) return null
+      return {
+        kind,
+        name: title.name,
+        movie: null,
+        startsAt: null,
+        description: title.experience ?? title.synopsis,
+        imageUrl: await poster(title.posterId),
+      }
+    }
+    const recipe = await ctx.db
+      .query("recipes")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique()
+    if (!recipe) return null
+    const title = await ctx.db.get("titles", recipe.titleId)
+    return {
+      kind,
+      name: recipe.name,
+      movie: title?.name ?? null,
+      startsAt: null,
+      description: recipe.summary,
+      imageUrl: (await poster(recipe.imageId)) ?? (await poster(title?.posterId)),
+    }
+  },
+})
+
+export const sitemap = query({
+  args: {},
+  returns: v.array(v.object({ path: v.string(), updated: v.number() })),
+  handler: async (ctx) => {
+    const out: { path: string; updated: number }[] = []
+    const events = await ctx.db
+      .query("events")
+      .withIndex("by_published_and_startsAt", (q) => q.eq("published", true))
+      .order("desc")
+      .take(500)
+    for (const e of events) out.push({ path: `/experiences/${e.slug}`, updated: e._creationTime })
+    for (const t of await ctx.db.query("titles").take(1000))
+      out.push({ path: `/movies/${t.slug}`, updated: t._creationTime })
+    for (const r of await ctx.db.query("recipes").take(2000))
+      out.push({ path: `/recipes/${r.slug}`, updated: r._creationTime })
+    return out
+  },
+})

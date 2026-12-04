@@ -2,6 +2,7 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalMutation } from "./_generated/server"
 import { sendEmail, SITE_URL } from "./email"
+import { emailCopy } from "./emailCopy"
 import { emailOf } from "./lib"
 
 export const send = internalMutation({
@@ -17,6 +18,7 @@ export const send = internalMutation({
       timeStyle: "short",
       timeZone: "America/New_York",
     })
+    const copy = await emailCopy(ctx, name)
     const page = await ctx.db
       .query("users")
       .withIndex("by_alerts", (q) => q.eq("alerts", true))
@@ -27,16 +29,16 @@ export const send = internalMutation({
       await sendEmail(
         ctx,
         email,
-        `New dinner: ${name}`,
+        copy.alertSubject,
         [
-          `We just opened seats for ${name}.`,
+          copy.alertIntro,
           "",
           `When: ${when}`,
           `Where: ${event.address}`,
           "",
-          `Get tickets: ${SITE_URL}/experiences/${event.slug}`,
+          `${copy.alertTickets}: ${SITE_URL}/experiences/${event.slug}`,
           "",
-          `Turn off these emails: ${SITE_URL}/account`,
+          `${copy.alertUnsubscribe}: ${SITE_URL}/account`,
         ].join("\n"),
         `alert-${event._id}-${user._id}`,
       )

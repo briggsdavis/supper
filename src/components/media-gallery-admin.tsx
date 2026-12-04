@@ -4,6 +4,7 @@ import { useState } from "react"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 import { MAX_MEDIA_PER_TITLE, MEDIA_LIMITS, mediaProblem } from "../../convex/limits.ts"
+import { shrinkImage } from "../image.ts"
 import { errorText } from "../lib.ts"
 import { Alert, Field, Input } from "./ui.tsx"
 
@@ -42,7 +43,8 @@ export default function MediaGalleryAdmin({
       }
     }
     setBusy(files.length)
-    for (const file of files) {
+    for (const original of files) {
+      const file = await shrinkImage(original, 2000)
       try {
         const res = await fetch(await uploadUrl(), {
           method: "POST",

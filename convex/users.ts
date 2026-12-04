@@ -55,7 +55,7 @@ function cleanName(value: string, label: string) {
   return name
 }
 
-function names(args: { firstName: string; lastName: string }) {
+export function names(args: { firstName: string; lastName: string }) {
   const firstName = cleanName(args.firstName, "First name")
   const lastName = cleanName(args.lastName, "Last name")
   return { firstName, lastName, name: `${firstName} ${lastName}` }

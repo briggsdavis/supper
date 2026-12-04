@@ -4,14 +4,12 @@ import { api } from "../../convex/_generated/api"
 import EventCard from "../components/event-card.tsx"
 import { Empty, Heading, Loading, Page } from "../components/ui.tsx"
 import { TODAY } from "../lib.ts"
+import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
 export default function Events() {
   const events = useQuery(api.events.upcoming, { after: TODAY })
-  usePageMeta(
-    "Experiences",
-    "Upcoming Scenes & Supper dinners: a film on screen and every course served with its scene. Book your seats.",
-  )
+  usePageMeta(...PAGES["/experiences"])
   const [params, setParams] = useSearchParams()
   const category = params.get("category") ?? ""
 
@@ -62,10 +60,15 @@ export default function Events() {
         ) : (
           <div
             key={category}
-            className="grid grid-cols-4 gap-4 motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] max-md:grid-cols-2 max-md:gap-3"
+            className="flex flex-wrap justify-center gap-4 motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] max-md:gap-3"
           >
             {shown.map((e) => (
-              <EventCard key={e._id} event={e} />
+              <div
+                key={e._id}
+                className="w-[calc((100%-3rem)/4)] max-md:w-[calc((100%-0.75rem)/2)]"
+              >
+                <EventCard event={e} />
+              </div>
             ))}
           </div>
         )}

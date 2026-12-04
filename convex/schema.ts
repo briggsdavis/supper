@@ -29,6 +29,7 @@ export const vPopupFields = {
 
 export default defineSchema({
   announcementBars: defineTable(vAnnouncementFields).index("by_active", ["active"]),
+  emailCopy: defineTable({ text: v.record(v.string(), v.string()) }),
   popups: defineTable({
     ...vPopupFields,
     imageId: v.optional(v.id("_storage")),
@@ -104,6 +105,8 @@ export default defineSchema({
     userId: v.id("users"),
     eventId: v.id("events"),
     quantity: v.number(),
+    guests: v.optional(v.array(v.object({ firstName: v.string(), lastName: v.string() }))),
+    dietary: v.optional(v.string()),
     amountCents: v.number(),
     status: vOrderStatus,
     squareOrderId: v.optional(v.string()),
