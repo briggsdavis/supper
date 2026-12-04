@@ -118,7 +118,11 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
     .filter((l) => l.quantity > 0)
   const qty = lines.reduce((n, l) => n + l.quantity, 0)
   const totalCents = lines.reduce((n, l) => n + l.priceCents * l.quantity, 0)
-  const setCount = (id: string, n: number) => setCounts({ ...counts, [id]: Math.max(0, n) })
+  const [overMax, setOverMax] = useState(false)
+  const setCount = (id: string, n: number) => {
+    setOverMax(false)
+    setCounts({ ...counts, [id]: Math.max(0, n) })
+  }
   const [step, setStep] = useState(initial ? 1 : 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -232,8 +236,10 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                         type="button"
                         className="size-14 p-0 text-2xl"
                         aria-label={`Add one ${type.name} ticket`}
-                        disabled={qty >= limit}
-                        onClick={() => setCount(type.id, n + 1)}
+                        disabled={qty >= seatsLeft}
+                        onClick={() =>
+                          qty >= allowed ? setOverMax(true) : setCount(type.id, n + 1)
+                        }
                       >
                         <Plus size={34} weight="bold" aria-hidden="true" />
                       </Button>
@@ -244,11 +250,16 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
               <p className="text-sm text-muted">
                 {seatsLeft < MIN_SEATS
                   ? "Sold out."
-                  : held > 0
-                    ? `You have ${held} tickets already. You can add up to ${limit} more.`
-                    : `Choose ${MIN_SEATS} to ${limit} tickets in total. ${MAX_PER_PERSON} per person.`}
-                {seatsLeft >= MIN_SEATS && seatsLeft <= 10 && ` ${seatsLeft} left.`}
+                  : `Select a minimum of ${MIN_SEATS} tickets. You can mix ticket types.`}
+                {seatsLeft >= MIN_SEATS && seatsLeft <= 10 && ` Only ${seatsLeft} left.`}
               </p>
+              {overMax && (
+                <p role="status" className="text-sm font-medium text-paper">
+                  {held > 0
+                    ? `You already have ${held} tickets. The maximum is ${MAX_PER_PERSON} tickets per person for each dinner.`
+                    : `The maximum is ${MAX_PER_PERSON} tickets per person for each dinner.`}
+                </p>
+              )}
             </div>
           )}
           {step === 1 && (
