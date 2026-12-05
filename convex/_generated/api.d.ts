@@ -26,6 +26,7 @@ import type * as recipes from "../recipes.js";
 import type * as seed from "../seed.js";
 import type * as seedMedia from "../seedMedia.js";
 import type * as seo from "../seo.js";
+import type * as signInEmail from "../signInEmail.js";
 import type * as square from "../square.js";
 import type * as suggestions from "../suggestions.js";
 import type * as tickets from "../tickets.js";
@@ -57,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   seedMedia: typeof seedMedia;
   seo: typeof seo;
+  signInEmail: typeof signInEmail;
   square: typeof square;
   suggestions: typeof suggestions;
   tickets: typeof tickets;

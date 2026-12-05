@@ -28,9 +28,26 @@ export const EMAIL_FIELDS = [
     email: "New dinner alert",
     fields: [
       { key: "alertSubject", label: "Subject line", text: "New dinner: {movie}" },
+      { key: "alertHeading", label: "Line above the movie title", text: "Now booking" },
       { key: "alertIntro", label: "Opening line", text: "We just opened seats for {movie}." },
       { key: "alertTickets", label: "Ticket link label", text: "Get tickets" },
       { key: "alertUnsubscribe", label: "Unsubscribe link label", text: "Turn off these emails" },
+      { key: "alertSignoff", label: "Sign-off", text: "Save us a seat at the table." },
+    ],
+  },
+  {
+    email: "Sign-in link",
+    fields: [
+      { key: "signInSubject", label: "Subject line", text: "Your Scenes & Supper sign-in link" },
+      { key: "signInHeading", label: "Line above the logo text", text: "Step inside" },
+      {
+        key: "signInIntro",
+        label: "Intro paragraph",
+        text: "Tap the button below to sign in. No password needed.",
+        long: true,
+      },
+      { key: "signInButton", label: "Button", text: "Sign in" },
+      { key: "signInSignoff", label: "Sign-off", text: "See you at the table." },
     ],
   },
 ] as const

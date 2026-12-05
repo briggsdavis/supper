@@ -3,7 +3,10 @@ import { internal } from "./_generated/api"
 import { internalMutation } from "./_generated/server"
 import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
+import { alertHtml } from "./emailTemplate"
 import { emailOf } from "./lib"
+import { ticketTypesOf } from "./tickets"
+import { withPoster } from "./titles"
 
 export const send = internalMutation({
   args: { eventId: v.id("events"), cursor: v.union(v.string(), v.null()) },
@@ -21,6 +24,20 @@ export const send = internalMutation({
           timeZone: "America/New_York",
         })
     const copy = await emailCopy(ctx, name)
+    const prices = ticketTypesOf(event).map((t) => t.priceCents)
+    const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`
+    const low = Math.min(...prices)
+    const ticketsUrl = `${SITE_URL}/experiences/${event.slug}`
+    const html = alertHtml({
+      name,
+      posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+      when,
+      address: event.address,
+      price: prices.some((p) => p !== low) ? `From ${dollars(low)}` : dollars(low),
+      ticketsUrl,
+      copy,
+      siteUrl: SITE_URL,
+    })
     const page = await ctx.db
       .query("users")
       .withIndex("by_alerts", (q) => q.eq("alerts", true))
@@ -38,11 +55,12 @@ export const send = internalMutation({
           `When: ${when}`,
           `Where: ${event.address}`,
           "",
-          `${copy.alertTickets}: ${SITE_URL}/experiences/${event.slug}`,
+          `${copy.alertTickets}: ${ticketsUrl}`,
           "",
           `${copy.alertUnsubscribe}: ${SITE_URL}/account`,
         ].join("\n"),
         `alert-${event._id}-${user._id}`,
+        html,
       )
     }
     if (!page.isDone) {
