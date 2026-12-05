@@ -7,13 +7,21 @@ const MONO = "'Space Grotesk',Arial,sans-serif"
 const SERIF = "'Playfair Display',Georgia,serif"
 const LABEL = `color:#a9a5a0;font-family:${MONO};font-size:11px;letter-spacing:0.08em;text-transform:uppercase;`
 
-// The site's RGB split on italic words, rebuilt for email: mail apps don't run SVG filters, so
-// red and blue copies of the word sit just left and right of it as text shadows.
-const RGB = "text-shadow:-1.5px 0.5px 0 rgba(255,40,40,0.8),1.5px -0.5px 0 rgba(40,120,255,0.8);"
+// The site's RGB split on italic words (rgb-split.tsx), rebuilt for email. Mail apps don't run
+// SVG filters, so the site's three channel copies become text shadows at the same pixel offsets:
+// red 2.5px left, green 1px right, blue 2.5px right. The site adds the channels like light, which
+// shadows can't, so overlaps read slightly less bright; the fringes and offsets match.
+const RGB = "text-shadow:-2.5px 0.5px 0 #ff0000,2.5px 0.5px 0 #0000ff,1px -0.5px 0 #00ff00;"
+const LEAD = `font-family:${SANS};font-style:normal;font-weight:900;`
+// Sentence case: first letter capital, the rest lowercase.
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+// Eyebrow line: the lead-in words in Fira Sans Heavy, sentence case, the last word italic with the split.
 function splitLast(line: string) {
   const words = line.trim().split(/\s+/)
   const last = words.pop() ?? ""
-  const lead = words.length ? escape(words.join(" ")) + " " : ""
+  const lead = words.length
+    ? `<span style="${LEAD}">${escape(sentence(words.join(" ")))}</span> `
+    : ""
   return `${lead}<span style="${RGB}">${escape(last)}</span>`
 }
 

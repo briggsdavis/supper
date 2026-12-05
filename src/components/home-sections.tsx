@@ -172,8 +172,43 @@ const slotOf = (offset: number, count: number) => {
   return "back"
 }
 
+// True once the front three posters have downloaded (or after a few seconds, so a slow image
+// can't hold the hero back forever). On the first visit it also waits for the intro to open
+// the page, so the cards come in on screen instead of while hidden behind the chrome sheet.
+function usePostersReady(films: Film[] | undefined) {
+  const [ready, setReady] = useState(false)
+  const urls = films?.length
+    ? [0, 1, films.length - 1].map((i) => films[i]?.posterUrl).filter((u): u is string => !!u)
+    : null
+  const key = urls?.join("|") ?? null
+  useEffect(() => {
+    if (key === null) return
+    let live = true
+    const load = (url: string) =>
+      new Promise<void>((resolve) => {
+        const img = new Image()
+        img.onload = img.onerror = () => resolve()
+        img.src = url
+      })
+    const intro = document.documentElement.classList.contains("supper-intro")
+    const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+    Promise.all([
+      Promise.race([
+        Promise.all([...new Set(key.split("|"))].filter(Boolean).map(load)),
+        wait(3000),
+      ]),
+      wait(intro ? 900 : 0),
+    ]).then(() => live && setReady(true))
+    return () => {
+      live = false
+    }
+  }, [key])
+  return ready
+}
+
 export function NowPlayingCarousel({ className = "" }: { className?: string }) {
   const films = useNowPlaying()
+  const ready = usePostersReady(films)
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
   const count = films?.length ?? 0
@@ -184,8 +219,8 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
     return () => clearInterval(id)
   }, [count, paused])
 
-  if (!films || count === 0) return null
-  const current = films[active % count]
+  if (films?.length === 0) return null
+  const current = films?.[active % count]
 
   return (
     <section
@@ -199,8 +234,10 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
       onBlur={() => setPaused(false)}
     >
       <div className="relative aspect-4/5 h-[min(50.6svh,29.9rem)] perspective-[80rem] max-md:h-[min(39.1svh,21.85rem)]">
-        {films.map((film, index) => {
-          const slot = slotOf((index - active + count) % count, count)
+        {films?.map((film, index) => {
+          // Until the posters are in, every card waits small and hidden in the back slot; then
+          // they all move to their places, so the stack opens up instead of popping in.
+          const slot = ready ? slotOf((index - active + count) % count, count) : "back"
           const center = slot === "center"
           return (
             <Link
@@ -233,14 +270,18 @@ export function NowPlayingCarousel({ className = "" }: { className?: string }) {
           )
         })}
       </div>
-      <div aria-live="polite" className="mt-4 text-center [text-shadow:0_1px_0.75rem_#000]">
+      <div
+        aria-live="polite"
+        className={`mt-4 text-center transition-[opacity,translate] delay-300 duration-1000 ease-site [text-shadow:0_1px_0.75rem_#000] motion-reduce:transition-none ${ready ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
+      >
+        {/* Placeholder text keeps the space reserved while the films load. */}
         <p
-          key={current._id}
-          className="animate-enter text-xl leading-tight font-black text-paper uppercase"
+          key={current?._id ?? "loading"}
+          className={`${ready ? "animate-enter" : ""} text-xl leading-tight font-black text-paper uppercase`}
         >
-          {current.name}
+          {current?.name ?? "\u00a0"}
         </p>
-        <p className={`${mono} mt-1 text-muted`}>{showtime(current)}</p>
+        <p className={`${mono} mt-1 text-muted`}>{current ? showtime(current) : "\u00a0"}</p>
       </div>
     </section>
   )
