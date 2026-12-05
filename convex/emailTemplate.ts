@@ -7,6 +7,16 @@ const MONO = "'Space Grotesk',Arial,sans-serif"
 const SERIF = "'Playfair Display',Georgia,serif"
 const LABEL = `color:#a9a5a0;font-family:${MONO};font-size:11px;letter-spacing:0.08em;text-transform:uppercase;`
 
+// The site's RGB split on italic words, rebuilt for email: mail apps don't run SVG filters, so
+// red and blue copies of the word sit just left and right of it as text shadows.
+const RGB = "text-shadow:-1.5px 0.5px 0 rgba(255,40,40,0.8),1.5px -0.5px 0 rgba(40,120,255,0.8);"
+function splitLast(line: string) {
+  const words = line.trim().split(/\s+/)
+  const last = words.pop() ?? ""
+  const lead = words.length ? escape(words.join(" ")) + " " : ""
+  return `${lead}<span style="${RGB}">${escape(last)}</span>`
+}
+
 const RULE = `<tr><td style="padding:24px 32px 0;"><div style="border-top:1px solid rgba(244,239,230,0.2);"></div></td></tr>`
 
 const column = (label: string, value: string, width: string) =>
@@ -24,7 +34,7 @@ const smallLink = (href: string, label: string) =>
 const heroRow = (background: string, line: string, name: string) =>
   `<tr><td style="${background}">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:380px;vertical-align:bottom;padding:0 32px 28px;background:linear-gradient(to top,#000 0%,rgba(0,0,0,0.7) 35%,rgba(0,0,0,0) 75%);">
-      <div style="font-family:${SERIF};font-style:italic;font-size:22px;">${escape(line)}</div>
+      <div style="font-family:${SERIF};font-style:italic;font-size:22px;">${splitLast(line)}</div>
       <div style="font-size:52px;line-height:0.95;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;">${name}</div>
     </td></tr></table>
   </td></tr>`
@@ -160,7 +170,7 @@ export function signInHtml(o: { link: string; copy: EmailCopy; siteUrl: string; 
     footer: `This link works once, for ${o.minutes} minutes, and only in the browser you asked for it from.<br>If you didn't ask to sign in, you can ignore this email.`,
     body: `
   <tr><td style="padding:56px 32px 0;">
-    <div style="font-family:${SERIF};font-style:italic;font-size:22px;">${escape(c.signInHeading)}</div>
+    <div style="font-family:${SERIF};font-style:italic;font-size:22px;">${splitLast(c.signInHeading)}</div>
     <div style="padding-top:6px;font-size:52px;line-height:0.95;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;">Scenes &amp; Supper</div>
   </td></tr>
   ${RULE}
