@@ -77,7 +77,11 @@ export default function Event() {
           >
             {name}
           </h1>
-          {description && <p className="mt-5 max-w-2xl text-lg text-neutral-300">{description}</p>}
+          {description && (
+            <p className="mt-5 max-w-2xl text-lg whitespace-pre-line text-neutral-300">
+              {description}
+            </p>
+          )}
           {event?.title && (
             <ButtonLink to={`/movies/${event.title.slug}`} variant="ghost" className="mt-5">
               About the movie
@@ -92,6 +96,17 @@ export default function Event() {
           )}
         </div>
       </div>
+
+      {event?.title?.experience && (
+        <section className="mt-16 border-t border-white/10 pt-12">
+          <h2 className="font-display text-3xl tracking-[0.04em] text-paper uppercase">
+            Experience
+          </h2>
+          <p className="mt-5 max-w-3xl text-lg leading-[1.7] whitespace-pre-line text-neutral-300">
+            {event.title.experience}
+          </p>
+        </section>
+      )}
 
       {event && event.menu.length > 0 && (
         <section className="mt-16 border-t border-white/10 pt-12">

@@ -50,7 +50,7 @@ export default function Title() {
           <h2 className="font-display text-3xl tracking-[0.04em] text-paper uppercase">
             Experience
           </h2>
-          <p className="mt-5 max-w-3xl text-lg leading-[1.7] text-neutral-300">
+          <p className="mt-5 max-w-3xl text-lg leading-[1.7] whitespace-pre-line text-neutral-300">
             {title.experience}
           </p>
         </section>
@@ -98,7 +98,9 @@ function TitleRecipes({
                           />
                         )}
                         <div className="p-5">
-                          <h3 className="font-display text-2xl font-black text-paper uppercase">{r.name}</h3>
+                          <h3 className="font-display text-2xl font-black text-paper uppercase">
+                            {r.name}
+                          </h3>
                           <p className="mt-1 text-sm text-neutral-400">{r.summary}</p>
                         </div>
                       </>

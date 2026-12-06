@@ -59,7 +59,9 @@ export default function MovieMosaic({
             {name}
           </h1>
           {description && (
-            <p className="mt-3 line-clamp-6 text-sm text-neutral-300 xl:text-base">{description}</p>
+            <p className="mt-3 line-clamp-6 text-sm whitespace-pre-line text-neutral-300 xl:text-base">
+              {description}
+            </p>
           )}
         </div>
       ),
