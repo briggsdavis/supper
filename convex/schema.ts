@@ -39,6 +39,11 @@ export const vPopupFields = {
   text: v.string(),
   backgroundColor: v.string(),
   textColor: v.string(),
+  // Optional overrides; left out, the popup keeps the original look (title in the text
+  // colour, plain chrome buttons with light text).
+  titleColor: v.optional(v.string()),
+  buttonColor: v.optional(v.string()),
+  buttonTextColor: v.optional(v.string()),
   layout: vPopupLayout,
   captureEmail: v.boolean(),
   button: v.optional(v.object({ text: v.string(), color: v.string(), link: v.string() })),

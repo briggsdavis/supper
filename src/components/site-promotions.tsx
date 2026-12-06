@@ -17,6 +17,20 @@ import { pill, PillFace } from "./pill.tsx"
 
 type Promotions = FunctionReturnType<typeof api.promotions.current>
 type Popup = NonNullable<Promotions["popup"]>
+// What the popup needs to draw itself; the admin preview passes the form's current values.
+export type PopupLook = Pick<
+  Popup,
+  | "title"
+  | "text"
+  | "layout"
+  | "captureEmail"
+  | "button"
+  | "backgroundColor"
+  | "textColor"
+  | "titleColor"
+  | "buttonColor"
+  | "buttonTextColor"
+> & { _id?: Popup["_id"]; imageUrl: string | null | undefined }
 const sessionKey = "supper:popup-shown"
 let shownInMemory = false
 
@@ -223,7 +237,7 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
       data-closing={closing || undefined}
       aria-labelledby={titleId}
       aria-describedby={popup.text ? descriptionId : undefined}
-      style={{ backgroundColor: SITE_BLACK, color: popup.textColor }}
+      style={{ backgroundColor: popup.backgroundColor || SITE_BLACK, color: popup.textColor }}
       onCancel={(event) => {
         event.preventDefault()
         dismiss()
@@ -243,13 +257,47 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
           onClose()
       }}
     >
+      <PopupContent
+        popup={popup}
+        onDismiss={dismiss}
+        closeRef={closeButton}
+        titleId={titleId}
+        descriptionId={descriptionId}
+      />
+    </dialog>
+  )
+}
+
+type ButtonLook = { tint?: string; style?: CSSProperties }
+
+// Everything inside the popup frame. Shared by the live popup and the admin preview.
+export function PopupContent({
+  popup,
+  onDismiss,
+  closeRef,
+  titleId,
+  descriptionId,
+}: {
+  popup: PopupLook
+  onDismiss?: () => void
+  closeRef?: React.Ref<HTMLButtonElement>
+  titleId?: string
+  descriptionId?: string
+}) {
+  const imageUrl = popup.layout !== "none" ? popup.imageUrl : null
+  const button: ButtonLook = {
+    tint: popup.buttonColor,
+    style: popup.buttonTextColor ? { color: popup.buttonTextColor } : undefined,
+  }
+  return (
+    <>
       <div className="absolute top-5 right-5 z-10 max-sm:top-3 max-sm:right-3">
         <button
-          ref={closeButton}
+          ref={closeRef}
           aria-label="Close popup"
           type="button"
           className={`${pill} size-14 p-0 max-sm:size-11`}
-          onClick={dismiss}
+          onClick={onDismiss}
         >
           <PillFace>
             <X size={22} aria-hidden="true" />
@@ -278,6 +326,7 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
           >
             <h2
               id={titleId}
+              style={popup.titleColor ? { color: popup.titleColor } : undefined}
               className="text-5xl leading-[0.95] font-black tracking-tight wrap-break-word uppercase sm:text-7xl"
             >
               {popup.title}
@@ -287,24 +336,25 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
                 {popup.text}
               </p>
             )}
-            {popup.captureEmail && <PopupSignup id={popup._id} />}
+            {popup.captureEmail && <PopupSignup id={popup._id} button={button} />}
             {popup.button && (
               <PromotionLink
                 href={popup.button.link}
                 className={`${pill} min-h-16 px-10 text-sm`}
-                onClick={dismiss}
+                style={button.style}
+                onClick={onDismiss}
               >
-                <PillFace>{popup.button.text}</PillFace>
+                <PillFace tint={button.tint}>{popup.button.text}</PillFace>
               </PromotionLink>
             )}
           </div>
         </div>
       </div>
-    </dialog>
+    </>
   )
 }
 
-function PopupSignup({ id }: { id: Popup["_id"] }) {
+function PopupSignup({ id, button }: { id?: Popup["_id"]; button: ButtonLook }) {
   const signup = useMutation(api.promotions.signup)
   const [email, setEmail] = useState("")
   const [busy, setBusy] = useState(false)
@@ -325,6 +375,7 @@ function PopupSignup({ id }: { id: Popup["_id"] }) {
         setBusy(true)
         setError(null)
         try {
+          if (!id) return // Admin preview: nothing to sign up to.
           await signup({ popupId: id, email })
           setDone(true)
         } catch (err) {
@@ -348,8 +399,13 @@ function PopupSignup({ id }: { id: Popup["_id"] }) {
           onChange={(event) => setEmail(event.target.value)}
           className="min-h-16 min-w-48 flex-1 rounded-full border border-current/30 bg-transparent px-6 text-lg"
         />
-        <button type="submit" disabled={busy} className={`${pill} min-h-16 shrink-0 px-10 text-sm`}>
-          <PillFace>{busy ? "Saving…" : "Sign up"}</PillFace>
+        <button
+          type="submit"
+          disabled={busy}
+          className={`${pill} min-h-16 shrink-0 px-10 text-sm`}
+          style={button.style}
+        >
+          <PillFace tint={button.tint}>{busy ? "Saving…" : "Sign up"}</PillFace>
         </button>
       </div>
       {error && (

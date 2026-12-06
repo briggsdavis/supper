@@ -30,11 +30,21 @@ function PillCanvas() {
   )
 }
 
-// The 3D chrome pill behind the label, with the rolling-text hover.
-export function PillFace({ children }: { children: ReactNode }) {
+// The 3D chrome pill behind the label, with the rolling-text hover. `tint` colours the chrome:
+// a layer in that colour with the "color" blend takes its hue and saturation but keeps the
+// chrome's own light and shade, so the button stays 3D. The pill's `isolate` keeps the blend
+// to the button itself.
+export function PillFace({ children, tint }: { children: ReactNode; tint?: string }) {
   return (
     <>
       <PillCanvas />
+      {tint && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-1 rounded-full mix-blend-color"
+          style={{ backgroundColor: tint }}
+        />
+      )}
       <RollText>{children}</RollText>
     </>
   )

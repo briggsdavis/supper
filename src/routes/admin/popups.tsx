@@ -5,7 +5,6 @@ import { useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
 import {
-  ColorField,
   PromotionActive,
   PromotionFormActions,
   PromotionList,
@@ -23,6 +22,14 @@ import {
 } from "../../components/ui.tsx"
 import { shrinkImage } from "../../image.ts"
 import { errorText } from "../../lib.ts"
+import {
+  ColorChoice,
+  effectiveColors,
+  POPUP_DEFAULTS,
+  PopupPreview,
+  readabilityWarnings,
+  type PopupColors,
+} from "./popup-colors.tsx"
 
 const path = "/admin/popups"
 const layoutLabels: Record<Doc<"popups">["layout"], string> = {
@@ -80,12 +87,25 @@ function PopupForm({ popup }: { popup: Popup | null }) {
   const [fields, setFields] = useState({
     title: popup?.title ?? "",
     text: popup?.text ?? "",
-    backgroundColor: "#050505",
-    textColor: popup?.textColor ?? "#f4efe6",
     layout: popup?.layout ?? "none",
     captureEmail: popup?.captureEmail ?? false,
     active: popup?.active ?? false,
   })
+  // "" = the default look. Saved colours that equal the default show as default too.
+  const [colors, setColors] = useState<PopupColors>({
+    backgroundColor:
+      popup && popup.backgroundColor !== POPUP_DEFAULTS.backgroundColor
+        ? popup.backgroundColor
+        : "",
+    textColor: popup && popup.textColor !== POPUP_DEFAULTS.textColor ? popup.textColor : "",
+    titleColor: popup?.titleColor ?? "",
+    buttonColor: popup?.buttonColor ?? "",
+    buttonTextColor: popup?.buttonTextColor ?? "",
+  })
+  const setColor = (key: keyof PopupColors) => (value: string) =>
+    setColors((current) => ({ ...current, [key]: value }))
+  const shown = effectiveColors(colors)
+  const warnings = readabilityWarnings(colors)
   const [showButton, setShowButton] = useState(!!popup?.button)
   const [button, setButton] = useState(popup?.button ?? { text: "", color: "#f4efe6", link: "" })
   const [file, setFile] = useState<File | null>(null)
@@ -137,136 +157,228 @@ function PopupForm({ popup }: { popup: Popup | null }) {
       }
       image = uploaded.current.id
     }
-    await save({ ...fields, id: popup?._id, image, button: showButton ? button : undefined })
+    await save({
+      ...fields,
+      backgroundColor: colors.backgroundColor || POPUP_DEFAULTS.backgroundColor,
+      textColor: colors.textColor || POPUP_DEFAULTS.textColor,
+      titleColor: colors.titleColor || undefined,
+      buttonColor: colors.buttonColor || undefined,
+      buttonTextColor: colors.buttonTextColor || undefined,
+      id: popup?._id,
+      image,
+      button: showButton ? button : undefined,
+    })
   }
 
   return (
-    <form
-      className="max-w-2xl space-y-6"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit(savePopup)
-      }}
-    >
-      <Heading className="text-4xl md:text-5xl">{popup ? "Edit popup" : "New popup"}</Heading>
-      <Field label="Title">
-        <Input
-          value={fields.title}
-          onChange={(event) => update({ title: event.target.value })}
-          required
-        />
-      </Field>
-      <Field label="Text">
-        <Textarea value={fields.text} onChange={(event) => update({ text: event.target.value })} />
-      </Field>
-      {/* Popups always use the site black background; the button is the site's chrome pill. */}
-      <ColorField
-        label="Text color"
-        value={fields.textColor}
-        onChange={(textColor) => update({ textColor })}
-      />
-      <Field label="Image layout">
-        <Select
-          value={fields.layout}
-          onChange={(event) => update({ layout: event.target.value as Doc<"popups">["layout"] })}
-        >
-          {Object.entries(layoutLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {fields.layout !== "none" && (
-        <div className="space-y-3">
-          <Field label="Popup image">
-            <Input
-              type="file"
-              accept="image/*"
-              required={!file && (!popup?.imageUrl || removeImage)}
-              onChange={(event) => {
-                const selected = event.target.files?.[0]
-                if (selected) {
-                  setFile(selected)
-                  setRemoveImage(false)
-                }
-              }}
-            />
-          </Field>
-          {imageUrl && (
-            <div className="flex flex-wrap items-start gap-3">
-              <img
-                src={imageUrl}
-                alt="Popup image preview"
-                className="max-h-36 max-w-56 rounded-media object-contain"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setFile(null)
-                  setRemoveImage(true)
-                  update({ layout: "none" })
+    <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <form
+        className="max-w-2xl space-y-6"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void submit(savePopup)
+        }}
+      >
+        <div className="space-y-2">
+          <Heading className="text-4xl md:text-5xl">{popup ? "Edit popup" : "New popup"}</Heading>
+          <p className="text-sm text-muted">
+            Work down the page. The preview shows the popup as visitors will see it and updates as
+            you type.
+          </p>
+        </div>
+        <Field label="Title">
+          <Input
+            value={fields.title}
+            onChange={(event) => update({ title: event.target.value })}
+            required
+          />
+        </Field>
+        <Field label="Text">
+          <Textarea
+            value={fields.text}
+            onChange={(event) => update({ text: event.target.value })}
+          />
+        </Field>
+        <Field label="Image layout">
+          <Select
+            value={fields.layout}
+            onChange={(event) => update({ layout: event.target.value as Doc<"popups">["layout"] })}
+          >
+            {Object.entries(layoutLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {fields.layout !== "none" && (
+          <div className="space-y-3">
+            <Field label="Popup image">
+              <Input
+                type="file"
+                accept="image/*"
+                required={!file && (!popup?.imageUrl || removeImage)}
+                onChange={(event) => {
+                  const selected = event.target.files?.[0]
+                  if (selected) {
+                    setFile(selected)
+                    setRemoveImage(false)
+                  }
                 }}
-              >
-                Remove image
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-        <label className="flex items-center gap-3 text-paper">
-          <input
-            type="checkbox"
-            checked={fields.captureEmail}
-            className="size-4 accent-paper"
-            onChange={(event) => update({ captureEmail: event.target.checked })}
-          />
-          Capture email addresses
-        </label>
-        <label className="flex items-center gap-3 text-paper">
-          <input
-            type="checkbox"
-            checked={showButton}
-            className="size-4 accent-paper"
-            onChange={(event) => setShowButton(event.target.checked)}
-          />
-          Show a button
-        </label>
-      </div>
-      {showButton && (
-        <div className="space-y-5 rounded-xl border border-line p-4">
-          <Field label="Button text">
-            <Input
-              required
-              value={button.text}
-              onChange={(event) => setButton({ ...button, text: event.target.value })}
+              />
+            </Field>
+            {imageUrl && (
+              <div className="flex flex-wrap items-start gap-3">
+                <img
+                  src={imageUrl}
+                  alt="Popup image preview"
+                  className="max-h-36 max-w-56 rounded-media object-contain"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setFile(null)
+                    setRemoveImage(true)
+                    update({ layout: "none" })
+                  }}
+                >
+                  Remove image
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+          <label className="flex items-center gap-3 text-paper">
+            <input
+              type="checkbox"
+              checked={fields.captureEmail}
+              className="size-4 accent-paper"
+              onChange={(event) => update({ captureEmail: event.target.checked })}
             />
-          </Field>
-          <Field label="Button link">
-            <Input
-              required
-              value={button.link}
-              onChange={(event) => setButton({ ...button, link: event.target.value })}
-              placeholder="/dinners or https://example.com"
+            Capture email addresses
+          </label>
+          <label className="flex items-center gap-3 text-paper">
+            <input
+              type="checkbox"
+              checked={showButton}
+              className="size-4 accent-paper"
+              onChange={(event) => setShowButton(event.target.checked)}
             />
-          </Field>
+            Show a button
+          </label>
         </div>
-      )}
-      <PromotionActive checked={fields.active} onChange={(active) => update({ active })} />
-      <PromotionFormActions
-        path={path}
-        busy={busy}
-        error={error}
-        remove={
-          popup
-            ? () => {
-                if (confirm("Delete this popup?")) void submit(() => remove({ id: popup._id }))
-              }
-            : undefined
-        }
-      />
-    </form>
+        {showButton && (
+          <div className="space-y-5 rounded-xl border border-line p-4">
+            <Field label="Button text">
+              <Input
+                required
+                value={button.text}
+                onChange={(event) => setButton({ ...button, text: event.target.value })}
+              />
+            </Field>
+            <Field label="Button link">
+              <Input
+                required
+                value={button.link}
+                onChange={(event) => setButton({ ...button, link: event.target.value })}
+                placeholder="/dinners or https://example.com"
+              />
+            </Field>
+          </div>
+        )}
+        <section className="space-y-4 border-t border-line pt-6">
+          <div>
+            <h2 className="text-xl font-semibold text-paper">Colours</h2>
+            <p className="mt-1 text-sm text-muted">
+              Leave any of these on the default to keep the standard Scenes &amp; Supper look.
+              Choosing a colour changes it straight away in the preview.
+            </p>
+          </div>
+          <ColorChoice
+            label="Background"
+            hint="The colour behind everything in the popup."
+            value={colors.backgroundColor}
+            defaultLabel="site black"
+            swatchFallback={POPUP_DEFAULTS.backgroundColor}
+            onChange={setColor("backgroundColor")}
+          />
+          <ColorChoice
+            label="Title"
+            hint="The big heading at the top."
+            value={colors.titleColor}
+            defaultLabel="same as the body text"
+            swatchFallback={shown.textColor}
+            warning={warnings.titleColor}
+            onChange={setColor("titleColor")}
+          />
+          <ColorChoice
+            label="Body text"
+            hint="The paragraph under the title, and the email box if you collect emails."
+            value={colors.textColor}
+            defaultLabel="cream"
+            swatchFallback={POPUP_DEFAULTS.textColor}
+            warning={warnings.textColor}
+            onChange={setColor("textColor")}
+          />
+          <ColorChoice
+            label="Button"
+            hint="Tints the 3D chrome of the popup's button and sign-up button. The chrome keeps its shine, so the colour comes out a little lighter or darker than the swatch."
+            value={colors.buttonColor}
+            defaultLabel="plain chrome"
+            swatchFallback="#8a8f99"
+            onChange={setColor("buttonColor")}
+          />
+          <ColorChoice
+            label="Button text"
+            hint="The words on the button and the sign-up button."
+            value={colors.buttonTextColor}
+            defaultLabel="cream"
+            swatchFallback={POPUP_DEFAULTS.buttonTextColor}
+            warning={warnings.buttonTextColor}
+            onChange={setColor("buttonTextColor")}
+          />
+          {!showButton &&
+            !fields.captureEmail &&
+            (colors.buttonColor || colors.buttonTextColor) && (
+              <p className="text-sm text-muted">
+                This popup has no button yet. Turn on &ldquo;Show a button&rdquo; or &ldquo;Capture
+                email addresses&rdquo; above to see the button colours.
+              </p>
+            )}
+        </section>
+        <PromotionActive checked={fields.active} onChange={(active) => update({ active })} />
+        <PromotionFormActions
+          path={path}
+          busy={busy}
+          error={error}
+          remove={
+            popup
+              ? () => {
+                  if (confirm("Delete this popup?")) void submit(() => remove({ id: popup._id }))
+                }
+              : undefined
+          }
+        />
+      </form>
+      <aside aria-label="Popup preview" className="space-y-3 xl:sticky xl:top-26">
+        <div>
+          <p className="font-semibold text-paper">Preview</p>
+          <p className="text-sm text-muted">Shown smaller here. Visitors see it full size.</p>
+        </div>
+        <PopupPreview
+          popup={{
+            title: fields.title || "Your title",
+            text: fields.text,
+            layout: fields.layout,
+            imageUrl: fields.layout !== "none" ? imageUrl : null,
+            captureEmail: fields.captureEmail,
+            button: showButton ? { ...button, text: button.text || "Button" } : undefined,
+            ...shown,
+          }}
+        />
+      </aside>
+    </div>
   )
 }

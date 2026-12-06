@@ -157,6 +157,9 @@ export const savePopup = mutation({
       text: fields.text.trim(),
       backgroundColor: color(fields.backgroundColor),
       textColor: color(fields.textColor),
+      titleColor: fields.titleColor ? color(fields.titleColor) : undefined,
+      buttonColor: fields.buttonColor ? color(fields.buttonColor) : undefined,
+      buttonTextColor: fields.buttonTextColor ? color(fields.buttonTextColor) : undefined,
       layout: fields.layout,
       captureEmail: fields.captureEmail,
       button: fields.button && {
