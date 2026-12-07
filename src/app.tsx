@@ -1,5 +1,5 @@
 import { useQuery_experimental } from "convex/react"
-import { useCallback, useEffect, useLayoutEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
 import { useMe } from "./components/auth.tsx"
@@ -155,6 +155,16 @@ export default function App() {
   const { pathname, key } = useLocation()
   // Runs after the scroll reset and before paint, so new blocks start hidden.
   useLayoutEffect(() => routeEntered(pathname), [pathname, key])
+  // The Meta Pixel snippet in index.html fires PageView on first load; this is a
+  // single-page app, so fire one on each client-side navigation after that too.
+  const firstRoute = useRef(true)
+  useEffect(() => {
+    if (firstRoute.current) {
+      firstRoute.current = false
+      return
+    }
+    window.fbq?.("track", "PageView")
+  }, [pathname, key])
   const publicPage =
     !!home || !!contact || /^\/(experiences|movies|recipes|faq)(\/|$)/.test(pathname)
   const promotionQuery = useQuery_experimental({

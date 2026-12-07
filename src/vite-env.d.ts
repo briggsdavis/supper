@@ -3,3 +3,7 @@
 interface ImportMetaEnv {
   readonly VITE_CONVEX_URL: string
 }
+
+interface Window {
+  fbq?: (...args: unknown[]) => void
+}
