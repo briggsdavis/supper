@@ -1,7 +1,7 @@
 // Shared by the Convex functions and the site, so no server imports here.
 
-export const MIN_SEATS = 2
-export const MAX_PER_PERSON = 4
+export const MIN_SEATS = 1
+export const MAX_PER_PERSON = 6
 // A "coming soon" dinner has no date yet; this keeps it last in date order and always upcoming.
 export const COMING_SOON_AT = Date.UTC(2100, 0, 1)
 

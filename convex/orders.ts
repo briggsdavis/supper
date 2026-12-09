@@ -159,7 +159,9 @@ export async function reserveTickets(
   const fresh = (await ctx.db.get("events", event._id)) ?? event
   const left = fresh.capacity - fresh.sold
   if (quantity > left)
-    throw new ConvexError(left >= MIN_SEATS ? `Only ${left} seats left.` : "Sold out.")
+    throw new ConvexError(
+      left >= MIN_SEATS ? `Only ${left} ${left === 1 ? "seat" : "seats"} left.` : "Sold out.",
+    )
   const title = await ctx.db.get("titles", event.titleId)
   await ctx.db.patch("events", event._id, {
     sold: fresh.sold + quantity,

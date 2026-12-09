@@ -250,7 +250,9 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
               <p className="text-sm text-muted">
                 {seatsLeft < MIN_SEATS
                   ? "Sold out."
-                  : `Select a minimum of ${MIN_SEATS} tickets. You can mix ticket types.`}
+                  : MIN_SEATS > 1
+                    ? `Select a minimum of ${MIN_SEATS} tickets. You can mix ticket types.`
+                    : "You can mix ticket types."}
                 {seatsLeft >= MIN_SEATS && seatsLeft <= 10 && ` Only ${seatsLeft} left.`}
               </p>
               {overMax && (
