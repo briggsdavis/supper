@@ -4,7 +4,9 @@ import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
+import { cleanCategories, MAX_CATEGORIES } from "../../../convex/categories.ts"
 import { ticketTypesOf } from "../../../convex/tickets.ts"
+import { CategoryMultiSelect } from "../../components/category-select.tsx"
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
 import { errorText, fromZonedInput, toZonedInput } from "../../lib.ts"
 
@@ -54,7 +56,7 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
       : [{ id: newTypeId(), name: "General admission", price: "" }],
     capacity: event ? String(event.capacity) : "",
     note: event?.note ?? "",
-    categories: event?.categories?.join(", ") ?? "",
+    categories: cleanCategories(event?.categories) ?? [],
     menu: event?.menu.length ? event.menu : COURSES,
     published: event?.published ?? false,
   })
@@ -88,10 +90,7 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             })),
             capacity: Number(f.capacity),
             note: f.note,
-            categories: f.categories
-              .split(",")
-              .map((c) => c.trim())
-              .filter(Boolean),
+            categories: f.categories,
             menu: f.menu,
             published: f.published,
           })
@@ -205,16 +204,13 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
           Add ticket type
         </Button>
       </div>
-      <Field
-        label="Categories"
-        hint="Comma separated, e.g. Date night, Family, Italian. Guests filter the Dinners page by these."
-      >
-        <Input
-          value={f.categories}
-          onChange={(e) => set({ categories: e.target.value })}
-          placeholder="Date night, Family"
-        />
-      </Field>
+      <div className="space-y-1.5">
+        <span className="text-sm text-neutral-400">Categories</span>
+        <CategoryMultiSelect value={f.categories} onChange={(categories) => set({ categories })} />
+        <span className="block text-xs text-neutral-500">
+          Pick up to {MAX_CATEGORIES}. Guests filter the Experiences page by these.
+        </span>
+      </div>
       <Field label="Note" hint="Doors, dress code, anything else.">
         <Textarea value={f.note} onChange={(e) => set({ note: e.target.value })} />
       </Field>

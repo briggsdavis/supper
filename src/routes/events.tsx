@@ -1,6 +1,8 @@
 import { useQuery } from "convex/react"
 import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import { CATEGORIES } from "../../convex/categories.ts"
+import { CategoryFilter } from "../components/category-select.tsx"
 import EventCard from "../components/event-card.tsx"
 import { Empty, Heading, Loading, Page } from "../components/ui.tsx"
 import { TODAY } from "../lib.ts"
@@ -13,9 +15,10 @@ export default function Events() {
   const [params, setParams] = useSearchParams()
   const category = params.get("category") ?? ""
 
-  const categories = events
-    ? [...new Set(events.flatMap((e) => e.categories ?? []))].sort((a, b) => a.localeCompare(b))
-    : []
+  const categories = CATEGORIES.map((name) => ({
+    name,
+    count: events?.filter((e) => e.categories?.includes(name)).length ?? 0,
+  })).filter((c) => c.count > 0)
   const shown = events?.filter((e) => !category || e.categories?.includes(category))
   const pick = (value: string) =>
     setParams(value ? { category: value } : {}, { replace: true, preventScrollReset: true })
@@ -26,26 +29,13 @@ export default function Events() {
         Experiences
       </Heading>
       {categories.length > 0 && (
-        <div
-          role="group"
-          aria-label="Filter by category"
-          className="mt-8 flex flex-wrap justify-center gap-2"
-        >
-          {["", ...categories].map((c) => (
-            <button
-              key={c || "all"}
-              type="button"
-              aria-pressed={category === c}
-              onClick={() => pick(c)}
-              className={`supper-chip rounded-full border px-4 py-2 text-xs transition-colors ${
-                category === c
-                  ? "border-paper bg-paper text-neutral-950"
-                  : "border-white/15 text-paper hover:border-white/40"
-              }`}
-            >
-              {c || "All"}
-            </button>
-          ))}
+        <div className="mt-8">
+          <CategoryFilter
+            options={categories}
+            total={events?.length ?? 0}
+            value={category}
+            onChange={pick}
+          />
         </div>
       )}
       <div className="mt-10">

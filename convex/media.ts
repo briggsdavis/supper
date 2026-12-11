@@ -1,12 +1,6 @@
 import { ConvexError, v } from "convex/values"
 import type { Id } from "./_generated/dataModel"
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  type MutationCtx,
-  type QueryCtx,
-} from "./_generated/server"
+import { mutation, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { requireAdmin } from "./lib"
 import { MAX_MEDIA_PER_TITLE, mediaKind, mediaProblem } from "./limits"
 
@@ -117,39 +111,5 @@ export const move = mutation({
     await ctx.db.patch("titleMedia", item._id, { order: neighbor.order })
     await ctx.db.patch("titleMedia", neighbor._id, { order: item.order })
     return null
-  },
-})
-
-export const seedAdd = internalMutation({
-  args: { slug: v.string(), storageId: v.id("_storage") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const title = await ctx.db
-      .query("titles")
-      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
-      .unique()
-    if (title === null) {
-      await ctx.storage.delete(args.storageId)
-      throw new Error(`No title ${args.slug}`)
-    }
-    await insertMedia(ctx, title._id, args.storageId)
-    return null
-  },
-})
-
-export const seedCount = internalQuery({
-  args: { slug: v.string() },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const title = await ctx.db
-      .query("titles")
-      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
-      .unique()
-    if (title === null) return -1
-    const items = await ctx.db
-      .query("titleMedia")
-      .withIndex("by_titleId_and_order", (q) => q.eq("titleId", title._id))
-      .take(MAX_MEDIA_PER_TITLE)
-    return items.length
   },
 })

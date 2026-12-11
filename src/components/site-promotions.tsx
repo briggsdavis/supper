@@ -296,11 +296,11 @@ export function PopupContent({
           ref={closeRef}
           aria-label="Close popup"
           type="button"
-          className={`${pill} size-14 p-0 max-sm:size-11`}
+          className={`${pill} size-14 min-h-0 px-0 max-sm:size-11`}
           onClick={onDismiss}
         >
           <PillFace>
-            <X size={22} aria-hidden="true" />
+            <X size={22} aria-hidden="true" className="block" />
           </PillFace>
         </button>
       </div>
@@ -327,7 +327,7 @@ export function PopupContent({
             <h2
               id={titleId}
               style={popup.titleColor ? { color: popup.titleColor } : undefined}
-              className="text-5xl leading-[0.95] font-black tracking-tight wrap-break-word uppercase sm:text-7xl"
+              className="text-4xl leading-[0.95] font-black tracking-tight wrap-break-word uppercase sm:text-5xl"
             >
               {popup.title}
             </h2>

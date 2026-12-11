@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
+import { cleanCategories } from "./categories"
 import { emailOf, isAdmin, requireAdmin, uniqueSlug } from "./lib"
 import { vCourse, vTicketType } from "./schema"
 import { COMING_SOON_AT } from "./tickets"
@@ -11,19 +12,6 @@ import { withPoster } from "./titles"
 async function withTitle(ctx: QueryCtx, event: Doc<"events">) {
   const title = await ctx.db.get("titles", event.titleId)
   return { ...event, title: title && (await withPoster(ctx, title)) }
-}
-
-// Trimmed, de-duplicated (case-insensitive) and capped; empty becomes undefined.
-function cleanCategories(list: string[] | undefined) {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of list ?? []) {
-    const c = raw.trim().slice(0, 40)
-    if (!c || seen.has(c.toLowerCase())) continue
-    seen.add(c.toLowerCase())
-    out.push(c)
-  }
-  return out.length ? out.slice(0, 12) : undefined
 }
 
 export const upcoming = query({

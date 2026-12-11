@@ -10,6 +10,7 @@
 
 import type * as alerts from "../alerts.js";
 import type * as auth from "../auth.js";
+import type * as categories from "../categories.js";
 import type * as email from "../email.js";
 import type * as emailCopy from "../emailCopy.js";
 import type * as emailTemplate from "../emailTemplate.js";
@@ -23,8 +24,6 @@ import type * as media from "../media.js";
 import type * as orders from "../orders.js";
 import type * as promotions from "../promotions.js";
 import type * as recipes from "../recipes.js";
-import type * as seed from "../seed.js";
-import type * as seedMedia from "../seedMedia.js";
 import type * as seo from "../seo.js";
 import type * as signInEmail from "../signInEmail.js";
 import type * as square from "../square.js";
@@ -42,6 +41,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
   auth: typeof auth;
+  categories: typeof categories;
   email: typeof email;
   emailCopy: typeof emailCopy;
   emailTemplate: typeof emailTemplate;
@@ -55,8 +55,6 @@ declare const fullApi: ApiFromModules<{
   orders: typeof orders;
   promotions: typeof promotions;
   recipes: typeof recipes;
-  seed: typeof seed;
-  seedMedia: typeof seedMedia;
   seo: typeof seo;
   signInEmail: typeof signInEmail;
   square: typeof square;
