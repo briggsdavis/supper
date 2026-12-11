@@ -1,22 +1,23 @@
 import { useQuery } from "convex/react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import { ButtonLink, Empty, Loading } from "../../components/ui.tsx"
 import { priceLabel, shortDate, time } from "../../lib.ts"
 
 export default function AdminEvents() {
   const events = useQuery(api.events.all)
+  const navigate = useNavigate()
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-4xl text-paper">Dinners</h1>
-        <ButtonLink to="/admin/dinners/new">New dinner</ButtonLink>
+        <h1 className="font-display text-4xl text-paper">Experiences</h1>
+        <ButtonLink to="/admin/experiences/new">New experience</ButtonLink>
       </div>
       <div className="mt-8">
         {events === undefined ? (
           <Loading />
         ) : events.length === 0 ? (
-          <Empty>No dinners yet. Add a title first, then create a dinner.</Empty>
+          <Empty>No experiences yet. Add a movie first, then create an experience.</Empty>
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="text-neutral-500">
@@ -31,17 +32,17 @@ export default function AdminEvents() {
             </thead>
             <tbody className="divide-y divide-white/5">
               {events.map((e) => (
-                <tr key={e._id}>
+                <tr
+                  key={e._id}
+                  onClick={() => navigate(`/admin/experiences/${e._id}`)}
+                  className="cursor-pointer hover:bg-white/5"
+                >
                   <td className="py-3 text-neutral-300">
                     {e.comingSoon
                       ? "Coming soon"
                       : `${shortDate(e.startsAt)} · ${time(e.startsAt)}`}
                   </td>
-                  <td className="text-paper">
-                    <Link to={`/admin/dinners/${e._id}`} className="hover:underline">
-                      {e.title?.name ?? "?"}
-                    </Link>
-                  </td>
+                  <td className="text-paper">{e.title?.name ?? "?"}</td>
                   <td>{priceLabel(e)}</td>
                   <td>
                     {e.sold} / {e.capacity}
@@ -53,21 +54,13 @@ export default function AdminEvents() {
                       <span className="text-neutral-500">Draft</span>
                     )}
                   </td>
-                  <td className="space-x-4 text-right">
+                  <td className="pr-3 text-right">
                     <Link
-                      to={`/admin/dinners/${e._id}`}
-                      className="text-neutral-400 hover:text-paper"
-                    >
-                      Edit
-                    </Link>
-                    <Link
-                      to={`/admin/dinners/${e._id}/guests`}
+                      to={`/admin/experiences/${e._id}/guests`}
+                      onClick={(ev) => ev.stopPropagation()}
                       className="text-neutral-400 hover:text-paper"
                     >
                       Guests
-                    </Link>
-                    <Link to={`/dinners/${e.slug}`} className="text-neutral-400 hover:text-paper">
-                      View
                     </Link>
                   </td>
                 </tr>

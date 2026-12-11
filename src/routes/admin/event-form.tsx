@@ -26,7 +26,7 @@ export default function AdminEventForm() {
       <p className="text-neutral-400">
         Add a{" "}
         <Link to="/admin/movies/new" className="text-paper underline">
-          title
+          movie
         </Link>{" "}
         first.
       </p>
@@ -95,15 +95,17 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             menu: f.menu,
             published: f.published,
           })
-          navigate("/admin/dinners")
+          navigate("/admin/experiences")
         } catch (err) {
           setError(errorText(err))
           setBusy(false)
         }
       }}
     >
-      <h1 className="font-display text-4xl text-paper">{event ? "Edit dinner" : "New dinner"}</h1>
-      <Field label="Title">
+      <h1 className="font-display text-4xl text-paper">
+        {event ? "Edit experience" : "New experience"}
+      </h1>
+      <Field label="Movie">
         <Select
           value={f.titleId}
           onChange={(e) => set({ titleId: e.target.value as Id<"titles"> })}
@@ -267,10 +269,10 @@ function Form({ event, titles }: { event: Doc<"events"> | null; titles: Doc<"tit
             type="button"
             variant="danger"
             onClick={async () => {
-              if (!confirm("Delete this dinner?")) return
+              if (!confirm("Delete this experience?")) return
               try {
                 await remove({ id: event._id })
-                navigate("/admin/dinners")
+                navigate("/admin/experiences")
               } catch (err) {
                 setError(errorText(err))
               }

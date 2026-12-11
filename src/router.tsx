@@ -10,6 +10,11 @@ function Moved({ to }: { to: string }) {
   return <Navigate to={slug ? `${to}/${slug}` : to} replace />
 }
 
+function OldDinnersRedirect() {
+  const rest = useParams()["*"]
+  return <Navigate to={rest ? `/admin/experiences/${rest}` : "/admin/experiences"} replace />
+}
+
 const load = async (module: Promise<{ default: ComponentType }>) => ({
   Component: (await module).default,
 })
@@ -73,21 +78,22 @@ export const router = createBrowserRouter([
         path: "admin",
         lazy: () => load(import("./routes/admin/layout.tsx")),
         children: [
-          { index: true, element: <Navigate to="/admin/dinners" replace /> },
+          { index: true, element: <Navigate to="/admin/experiences" replace /> },
+          { path: "dinners/*", element: <OldDinnersRedirect /> },
           {
-            path: "dinners",
+            path: "experiences",
             lazy: () => load(import("./routes/admin/events.tsx")),
           },
           {
-            path: "dinners/new",
+            path: "experiences/new",
             lazy: () => load(import("./routes/admin/event-form.tsx")),
           },
           {
-            path: "dinners/:id",
+            path: "experiences/:id",
             lazy: () => load(import("./routes/admin/event-form.tsx")),
           },
           {
-            path: "dinners/:id/guests",
+            path: "experiences/:id/guests",
             lazy: () => load(import("./routes/admin/guests.tsx")),
           },
           {
@@ -101,6 +107,10 @@ export const router = createBrowserRouter([
           {
             path: "movies/:id",
             lazy: () => load(import("./routes/admin/title-form.tsx")),
+          },
+          {
+            path: "recipes",
+            lazy: () => load(import("./routes/admin/recipes.tsx")),
           },
           {
             path: "recipes/new",

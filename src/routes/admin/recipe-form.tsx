@@ -3,26 +3,45 @@ import { useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
-import { Alert, Button, Field, Input, Loading, NotFound, Textarea } from "../../components/ui.tsx"
+import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
 import { errorText } from "../../lib.ts"
 
 export default function AdminRecipeForm() {
   const id = useParams().id as Id<"recipes"> | undefined
   const [params] = useSearchParams()
   const recipe = useQuery(api.recipes.byId, id ? { id } : "skip")
-  if (id && recipe === undefined) return <Loading />
-  const titleId = (recipe?.titleId ?? params.get("title")) as Id<"titles"> | null
-  if (!titleId) return <NotFound what="recipe" />
-  return <Form key={id ?? "new"} recipe={recipe ?? null} titleId={titleId} />
+  const titles = useQuery(api.titles.all)
+  if ((id && recipe === undefined) || titles === undefined) return <Loading />
+  const fromMovie = params.get("title") as Id<"titles"> | null
+  return (
+    <Form
+      key={id ?? "new"}
+      recipe={recipe ?? null}
+      titles={titles}
+      initialTitleId={recipe?.titleId ?? fromMovie ?? ""}
+      backTo={fromMovie ? `/admin/movies/${fromMovie}` : "/admin/recipes"}
+    />
+  )
 }
 
 const lines = (s: string) => s.split("\n")
 
-function Form({ recipe, titleId }: { recipe: Doc<"recipes"> | null; titleId: Id<"titles"> }) {
+function Form({
+  recipe,
+  titles,
+  initialTitleId,
+  backTo,
+}: {
+  recipe: Doc<"recipes"> | null
+  titles: Doc<"titles">[]
+  initialTitleId: string
+  backTo: string
+}) {
   const save = useMutation(api.recipes.save)
   const remove = useMutation(api.recipes.remove)
   const navigate = useNavigate()
   const [f, setF] = useState({
+    titleId: initialTitleId,
     name: recipe?.name ?? "",
     summary: recipe?.summary ?? "",
     videoUrl: recipe?.videoUrl ?? "",
@@ -33,7 +52,7 @@ function Form({ recipe, titleId }: { recipe: Doc<"recipes"> | null; titleId: Id<
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
-  const back = () => navigate(`/admin/movies/${titleId}`)
+  const back = () => navigate(backTo)
 
   return (
     <form
@@ -45,7 +64,7 @@ function Form({ recipe, titleId }: { recipe: Doc<"recipes"> | null; titleId: Id<
         try {
           await save({
             id: recipe?._id,
-            titleId,
+            titleId: f.titleId as Id<"titles">,
             name: f.name,
             summary: f.summary,
             videoUrl: f.videoUrl,
@@ -61,6 +80,19 @@ function Form({ recipe, titleId }: { recipe: Doc<"recipes"> | null; titleId: Id<
       }}
     >
       <h1 className="font-display text-4xl text-paper">{recipe ? "Edit recipe" : "New recipe"}</h1>
+      <Field label="Movie">
+        <Select value={f.titleId} onChange={(e) => set({ titleId: e.target.value })} required>
+          <option value="" disabled>
+            Pick a movie
+          </option>
+          {titles.map((t) => (
+            <option key={t._id} value={t._id}>
+              {t.name}
+              {t.year ? ` (${t.year})` : ""}
+            </option>
+          ))}
+        </Select>
+      </Field>
       <Field label="Name">
         <Input value={f.name} onChange={(e) => set({ name: e.target.value })} required />
       </Field>

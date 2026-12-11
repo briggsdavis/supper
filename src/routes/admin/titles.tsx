@@ -8,26 +8,23 @@ export default function AdminTitles() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-4xl text-paper">Titles</h1>
-        <ButtonLink to="/admin/movies/new">New title</ButtonLink>
+        <h1 className="font-display text-4xl text-paper">Movies</h1>
+        <ButtonLink to="/admin/movies/new">New movie</ButtonLink>
       </div>
       <div className="mt-8">
         {titles === undefined ? (
           <Loading />
         ) : titles.length === 0 ? (
-          <Empty>No titles yet.</Empty>
+          <Empty>No movies yet.</Empty>
         ) : (
           <ul className="divide-y divide-white/5">
             {titles.map((t) => (
-              <li key={t._id} className="flex items-center justify-between py-3">
-                <Link to={`/admin/movies/${t._id}`} className="text-paper hover:underline">
-                  {t.name} <span className="text-neutral-500">{t.year}</span>
-                </Link>
+              <li key={t._id}>
                 <Link
-                  to={`/movies/${t.slug}`}
-                  className="text-sm text-neutral-400 hover:text-paper"
+                  to={`/admin/movies/${t._id}`}
+                  className="-mx-3 block rounded-lg px-3 py-3 text-paper hover:bg-white/5"
                 >
-                  View
+                  {t.name} <span className="text-neutral-500">{t.year}</span>
                 </Link>
               </li>
             ))}

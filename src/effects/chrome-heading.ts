@@ -1,3 +1,4 @@
+import { PRISM_COAT } from "./chrome-cutlery.ts"
 import type { ChromeScene } from "./chrome-lens.ts"
 import { createMarch } from "./chrome-march.ts"
 import { edt, soften } from "./chrome-type.ts"
@@ -11,14 +12,21 @@ const MAX_FIELD = 2400
 const MAX_EM = 180
 const INF = 1e20
 
+const HEADING_COAT = PRISM_COAT.replace(
+  "float sc = scratches(l.xy + l.z * 0.5);",
+  "float sc = 0.0;",
+)
+
 const SCENE = `
 uniform sampler2D uText;
 uniform vec2 uSize;
+const float uLay = 0.0;
 
 const float DEPTH = 0.13;
 const float BEVEL = 0.03;
-const float DIM = 0.46;
-const float SAT = 0.55;
+const float DIM = 0.8;
+
+${HEADING_COAT}
 
 vec4 cubic(float v) {
   vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;
@@ -62,11 +70,7 @@ float map(vec3 p) {
 
 vec3 coat(vec3 pos, vec3 n, vec3 V) {
   vec3 l = local(pos);
-  // Darker and less saturated than the raw liquid chrome so headings sit in the same moody
-  // environment as the chrome buttons, while staying bright enough to read.
-  vec3 col = liquid(l, n, V, l.y * 0.35) * DIM;
-  float luma = dot(col, vec3(0.3, 0.5, 0.2));
-  return mix(vec3(luma), col, SAT);
+  return prism(l * vec3(0.6, 1.0, 1.0), n, V, 0.15) * DIM;
 }
 `
 

@@ -92,7 +92,7 @@ function Form({ title }: { title: Title | null }) {
           }
         }}
       >
-        <h1 className="font-display text-4xl text-paper">{title ? "Edit title" : "New title"}</h1>
+        <h1 className="font-display text-4xl text-paper">{title ? "Edit movie" : "New movie"}</h1>
         <Field label="Name">
           <Input value={f.name} onChange={(e) => set({ name: e.target.value })} required />
         </Field>
@@ -138,7 +138,7 @@ function Form({ title }: { title: Title | null }) {
               type="button"
               variant="danger"
               onClick={async () => {
-                if (!confirm("Delete this title and its recipes?")) return
+                if (!confirm("Delete this movie and its recipes?")) return
                 try {
                   await remove({ id: title._id })
                   navigate("/admin/movies")

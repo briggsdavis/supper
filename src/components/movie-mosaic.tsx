@@ -50,7 +50,7 @@ export default function MovieMosaic({
       key: "info",
       weight: 2.2,
       node: (
-        <div className={`${TILE} @container flex flex-col justify-end bg-white/3 p-5`}>
+        <div className={`${TILE} @container flex flex-col justify-end p-5`}>
           <h1
             ref={headingRef}
             tabIndex={-1}
@@ -122,7 +122,7 @@ export default function MovieMosaic({
 
 function MediaTile({ item, still }: { item: Media; still: boolean }) {
   return (
-    <div className={`${TILE} relative bg-neutral-900`}>
+    <div className={`${TILE} relative`}>
       {item.kind === "video" ? (
         <video
           src={item.url}

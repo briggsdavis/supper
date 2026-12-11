@@ -8,15 +8,12 @@ export default function AdminLayout() {
   const section = pathname.split("/")[2]
   const pages = [
     {
-      to: "/admin/dinners",
-      name: "Dinners",
-      current: !section || section === "dinners",
+      to: "/admin/experiences",
+      name: "Experiences",
+      current: !section || section === "experiences",
     },
-    {
-      to: "/admin/movies",
-      name: "Movies & recipes",
-      current: section === "movies" || section === "recipes",
-    },
+    { to: "/admin/movies", name: "Movies", current: section === "movies" },
+    { to: "/admin/recipes", name: "Recipes", current: section === "recipes" },
     {
       to: "/admin/announcement-bars",
       name: "Announcement bars",
