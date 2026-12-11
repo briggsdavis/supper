@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as alerts from "../alerts.js";
 import type * as auth from "../auth.js";
 import type * as categories from "../categories.js";
@@ -39,6 +40,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   alerts: typeof alerts;
   auth: typeof auth;
   categories: typeof categories;

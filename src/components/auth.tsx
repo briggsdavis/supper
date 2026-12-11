@@ -1,5 +1,6 @@
+import { useAuthActions } from "@convex-dev/auth/react"
 import { useConvexAuth, useQuery } from "convex/react"
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { Navigate, useLocation } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { ButtonLink, Heading, Loading, Page } from "./ui.tsx"
@@ -36,6 +37,15 @@ export function RequireAdmin({
   signedOut: ReactNode
 }) {
   const { isAuthenticated, me, loading } = useMe()
+  const { signOut } = useAuthActions()
+  const wasAdmin = useRef(false)
+  useEffect(() => {
+    if (me?.isAdmin) wasAdmin.current = true
+    else if (me && wasAdmin.current) {
+      wasAdmin.current = false
+      void signOut()
+    }
+  }, [me, signOut])
   if (loading) return <Loading />
   if (!isAuthenticated) return signedOut
   if (!me?.isAdmin) {

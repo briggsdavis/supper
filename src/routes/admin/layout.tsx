@@ -1,4 +1,6 @@
+import { useQuery } from "convex/react"
 import { Link, Outlet, useLocation } from "react-router"
+import { api } from "../../../convex/_generated/api"
 import { RequireAdmin } from "../../components/auth.tsx"
 import { Page } from "../../components/ui.tsx"
 import { EmailSignIn } from "../sign-in.tsx"
@@ -6,6 +8,7 @@ import { EmailSignIn } from "../sign-in.tsx"
 export default function AdminLayout() {
   const { pathname, search, hash } = useLocation()
   const section = pathname.split("/")[2]
+  const access = useQuery(api.access.me)
   const pages = [
     {
       to: "/admin/experiences",
@@ -35,6 +38,9 @@ export default function AdminLayout() {
       name: "Email text",
       current: section === "email-text",
     },
+    ...(access && access.role !== "admin"
+      ? [{ to: "/admin/access", name: "Access", current: section === "access" }]
+      : []),
   ]
 
   return (

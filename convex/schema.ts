@@ -51,6 +51,13 @@ export const vPopupFields = {
 }
 
 export default defineSchema({
+  adminAccess: defineTable({
+    email: v.string(),
+    role: v.union(v.literal("super"), v.literal("admin")),
+    addedBy: v.string(),
+  })
+    .index("by_email", ["email"])
+    .index("by_addedBy", ["addedBy"]),
   announcementBars: defineTable(vAnnouncementFields).index("by_active", ["active"]),
   howItWorks: defineTable({ steps: v.array(vHowItWorksStep) }),
   emailCopy: defineTable({ text: v.record(v.string(), v.string()) }),

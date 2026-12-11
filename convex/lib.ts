@@ -2,9 +2,10 @@ import { getAuthUserId } from "@convex-dev/auth/server"
 import { ConvexError } from "convex/values"
 import { components } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
-import { env, type QueryCtx } from "./_generated/server"
+import type { QueryCtx } from "./_generated/server"
+import { accessForUser } from "./access"
 
-type AuthCtx = Pick<QueryCtx, "auth" | "runQuery">
+type AuthCtx = Pick<QueryCtx, "auth" | "db" | "runQuery">
 
 export async function withRecipeImage(ctx: QueryCtx, recipe: Doc<"recipes">) {
   return {
@@ -13,19 +14,12 @@ export async function withRecipeImage(ctx: QueryCtx, recipe: Doc<"recipes">) {
   }
 }
 
-const admins = () =>
-  (env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-
 export async function emailOf(ctx: Pick<QueryCtx, "runQuery">, userId: Id<"users">) {
   return await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId })
 }
 
 export async function isAdmin(ctx: AuthCtx, userId: Id<"users">) {
-  const email = await emailOf(ctx, userId)
-  return email !== null && admins().includes(email.toLowerCase())
+  return (await accessForUser(ctx, userId)) !== null
 }
 
 export async function requireUser(ctx: AuthCtx) {
