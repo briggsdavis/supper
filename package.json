@@ -15,7 +15,7 @@
     "@convex-dev/auth": "2.1.0",
     "@convex-dev/resend": "0.2.10",
     "@phosphor-icons/react": "2.1.10",
-    "convex": "1.51.1",
+    "convex": "1.51.2",
     "lenis": "1.3.30",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
@@ -32,6 +32,6 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
-    "wrangler": "4.172.1"
+    "wrangler": "4.173.1"
   }
 }
