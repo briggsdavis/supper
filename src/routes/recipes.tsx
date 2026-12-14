@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api"
 import ChromeArrow from "../components/chrome-arrow.tsx"
 import { DetailLink } from "../components/detail-link.tsx"
 import { Empty, Heading, Input, Loading, Page, Select } from "../components/ui.tsx"
-import { youtubeId } from "../lib.ts"
+import { recipeImage } from "../lib.ts"
 import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
@@ -143,9 +143,7 @@ export default function Recipes() {
             }`}
           >
             {shown.map((r) => {
-              const yt = youtubeId(r.videoUrl)
-              const imageUrl =
-                r.imageUrl ?? (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null)
+              const imageUrl = recipeImage(r)
               return (
                 <DetailLink
                   key={r._id}

@@ -89,6 +89,19 @@ export function youtubeId(url?: string) {
   return m ? m[1] : null
 }
 
+export function youtubeThumb(url?: string) {
+  const id = youtubeId(url)
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+}
+
+export function recipeImage(r: {
+  imageUrl?: string | null
+  sceneVideoUrl?: string
+  videoUrl?: string
+}) {
+  return r.imageUrl ?? youtubeThumb(r.sceneVideoUrl) ?? youtubeThumb(r.videoUrl)
+}
+
 export function errorText(e: unknown) {
   if (e instanceof ConvexError) return String(e.data)
   console.error(e)

@@ -6,7 +6,7 @@ import { DetailLink, useDetailImage } from "../components/detail-link.tsx"
 import MovieMosaic from "../components/movie-mosaic.tsx"
 import Suggestions from "../components/suggestions.tsx"
 import { Empty, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
-import { youtubeId } from "../lib.ts"
+import { recipeImage } from "../lib.ts"
 import { usePageMeta } from "../seo.ts"
 
 export default function Title() {
@@ -76,9 +76,7 @@ function TitleRecipes({
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {title.recipes.map((r) => {
-                const yt = youtubeId(r.videoUrl)
-                const imageUrl =
-                  r.imageUrl ?? (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null)
+                const imageUrl = recipeImage(r)
                 return (
                   <DetailLink
                     key={r._id}

@@ -19,6 +19,7 @@ import type * as events from "../events.js";
 import type * as howItWorks from "../howItWorks.js";
 import type * as howItWorksDefaults from "../howItWorksDefaults.js";
 import type * as http from "../http.js";
+import type * as imports from "../imports.js";
 import type * as lib from "../lib.js";
 import type * as limits from "../limits.js";
 import type * as media from "../media.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   howItWorks: typeof howItWorks;
   howItWorksDefaults: typeof howItWorksDefaults;
   http: typeof http;
+  imports: typeof imports;
   lib: typeof lib;
   limits: typeof limits;
   media: typeof media;

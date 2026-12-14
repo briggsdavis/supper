@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { detailColumns, useDetailImage } from "../components/detail-link.tsx"
 import { Loading, NotFound, Page } from "../components/ui.tsx"
-import { host, youtubeId } from "../lib.ts"
+import { host, recipeImage, youtubeId } from "../lib.ts"
 import { recipeTitle } from "../page-meta.ts"
 import { jsonLd, usePageMeta } from "../seo.ts"
 
@@ -16,10 +16,7 @@ export default function Recipe() {
   if (recipe === null) return <NotFound what="recipe" />
   if (!recipe && !preview) return <Loading />
   const yt = youtubeId(recipe?.videoUrl)
-  const imageUrl =
-    recipe?.imageUrl ??
-    preview?.imageUrl ??
-    (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null)
+  const imageUrl = (recipe && recipeImage(recipe)) ?? preview?.imageUrl ?? null
 
   return (
     <Page wide>
@@ -86,25 +83,45 @@ export default function Recipe() {
   )
 }
 
+function YouTubeEmbed({ id, title }: { id: string; title: string }) {
+  return (
+    <div className="aspect-video max-w-4xl overflow-hidden rounded-media border border-white/10">
+      <iframe
+        src={`https://www.youtube-nocookie.com/embed/${id}`}
+        title={title}
+        className="h-full w-full"
+        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    </div>
+  )
+}
+
 function RecipeInstructions({
   recipe,
 }: {
   recipe: NonNullable<FunctionReturnType<typeof api.recipes.get>>
 }) {
   const yt = youtubeId(recipe.videoUrl)
+  const scene = youtubeId(recipe.sceneVideoUrl)
 
   return (
     <>
+      {scene && (
+        <section className="mt-12">
+          <h2 className="font-display text-3xl text-paper">The scene</h2>
+          <div className="mt-4">
+            <YouTubeEmbed id={scene} title={`${recipe.name} scene`} />
+          </div>
+        </section>
+      )}
       {yt ? (
-        <div className="mt-12 aspect-video max-w-4xl overflow-hidden rounded-media border border-white/10">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${yt}`}
-            title={recipe.name}
-            className="h-full w-full"
-            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
+        <section className="mt-12">
+          {scene && <h2 className="font-display text-3xl text-paper">Cook along</h2>}
+          <div className={scene ? "mt-4" : undefined}>
+            <YouTubeEmbed id={yt} title={recipe.name} />
+          </div>
+        </section>
       ) : (
         recipe.videoUrl && (
           <a

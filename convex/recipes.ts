@@ -70,7 +70,8 @@ export const byId = query({
   args: { id: v.id("recipes") },
   handler: async (ctx, args) => {
     await requireAdmin(ctx)
-    return await ctx.db.get("recipes", args.id)
+    const recipe = await ctx.db.get("recipes", args.id)
+    return recipe && (await withRecipeImage(ctx, recipe))
   },
 })
 
@@ -82,7 +83,10 @@ export const save = mutation({
     titleId: v.id("titles"),
     name: v.string(),
     summary: v.string(),
+    course: v.optional(v.string()),
+    imageId: v.optional(v.id("_storage")),
     videoUrl: v.optional(v.string()),
+    sceneVideoUrl: v.optional(v.string()),
     sourceUrl: v.optional(v.string()),
     ingredients: v.array(v.string()),
     steps: v.array(v.string()),
@@ -108,13 +112,18 @@ export const save = mutation({
       name,
       slug,
       summary: fields.summary.trim(),
+      course: fields.course?.trim() || undefined,
       videoUrl: fields.videoUrl?.trim() || undefined,
+      sceneVideoUrl: fields.sceneVideoUrl?.trim() || undefined,
       sourceUrl: fields.sourceUrl?.trim() || undefined,
       ingredients: clean(fields.ingredients),
       steps: clean(fields.steps),
     }
     if (id === undefined) return await ctx.db.insert("recipes", doc)
-    await ctx.db.patch("recipes", id, doc)
+    const old = await ctx.db.get("recipes", id)
+    if (old === null) throw new ConvexError("Recipe not found.")
+    if (old.imageId && old.imageId !== doc.imageId) await ctx.storage.delete(old.imageId)
+    await ctx.db.replace("recipes", id, doc)
     return id
   },
 })
@@ -124,6 +133,8 @@ export const remove = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     await requireAdmin(ctx)
+    const recipe = await ctx.db.get("recipes", args.id)
+    if (recipe?.imageId) await ctx.storage.delete(recipe.imageId)
     await ctx.db.delete("recipes", args.id)
     return null
   },

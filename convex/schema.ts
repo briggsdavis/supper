@@ -106,6 +106,7 @@ export default defineSchema({
     course: v.optional(v.string()),
     imageId: v.optional(v.id("_storage")),
     videoUrl: v.optional(v.string()),
+    sceneVideoUrl: v.optional(v.string()),
     sourceUrl: v.optional(v.string()),
     ingredients: v.array(v.string()),
     steps: v.array(v.string()),

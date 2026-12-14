@@ -4,7 +4,10 @@ import { useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
-import { errorText } from "../../lib.ts"
+import { shrinkImage } from "../../image.ts"
+import { errorText, recipeImage } from "../../lib.ts"
+
+const COURSES = ["To start", "Main", "Dessert", "Drink"]
 
 export default function AdminRecipeForm() {
   const id = useParams().id as Id<"recipes"> | undefined
@@ -32,27 +35,57 @@ function Form({
   initialTitleId,
   backTo,
 }: {
-  recipe: Doc<"recipes"> | null
+  recipe: (Doc<"recipes"> & { imageUrl: string | null }) | null
   titles: Doc<"titles">[]
   initialTitleId: string
   backTo: string
 }) {
   const save = useMutation(api.recipes.save)
   const remove = useMutation(api.recipes.remove)
+  const uploadUrl = useMutation(api.titles.uploadUrl)
   const navigate = useNavigate()
   const [f, setF] = useState({
     titleId: initialTitleId,
     name: recipe?.name ?? "",
     summary: recipe?.summary ?? "",
+    course: recipe?.course ?? "",
     videoUrl: recipe?.videoUrl ?? "",
+    sceneVideoUrl: recipe?.sceneVideoUrl ?? "",
     sourceUrl: recipe?.sourceUrl ?? "",
     ingredients: recipe?.ingredients.join("\n") ?? "",
     steps: recipe?.steps.join("\n") ?? "",
+  })
+  const [image, setImage] = useState<{ id?: Id<"_storage">; url: string | null }>({
+    id: recipe?.imageId,
+    url: recipe?.imageUrl ?? null,
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
   const back = () => navigate(backTo)
+  const shownImage = recipeImage({
+    imageUrl: image.url,
+    sceneVideoUrl: f.sceneVideoUrl,
+    videoUrl: f.videoUrl,
+  })
+
+  const upload = async (original: File) => {
+    setBusy(true)
+    try {
+      const file = await shrinkImage(original, 1600)
+      const res = await fetch(await uploadUrl(), {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      })
+      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> }
+      setImage({ id: storageId, url: URL.createObjectURL(file) })
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <form
@@ -67,7 +100,10 @@ function Form({
             titleId: f.titleId as Id<"titles">,
             name: f.name,
             summary: f.summary,
+            course: f.course,
+            imageId: image.id,
             videoUrl: f.videoUrl,
+            sceneVideoUrl: f.sceneVideoUrl,
             sourceUrl: f.sourceUrl,
             ingredients: lines(f.ingredients),
             steps: lines(f.steps),
@@ -99,8 +135,49 @@ function Form({
       <Field label="Summary">
         <Input value={f.summary} onChange={(e) => set({ summary: e.target.value })} />
       </Field>
-      <Field label="Video URL" hint="YouTube links are embedded on the page.">
+      <Field label="Course">
+        <Select value={f.course} onChange={(e) => set({ course: e.target.value })}>
+          <option value="">None</option>
+          {COURSES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field
+        label="Photo"
+        hint="Without a photo, the page uses the scene clip's thumbnail, then the cooking video's."
+      >
+        <Input
+          type="file"
+          accept="image/*"
+          onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+        />
+      </Field>
+      {shownImage && (
+        <div className="flex items-end gap-4">
+          <img
+            src={shownImage}
+            alt=""
+            className="aspect-video w-64 rounded-media bg-neutral-900 object-cover"
+          />
+          {image.id && (
+            <Button type="button" variant="ghost" onClick={() => setImage({ url: null })}>
+              Remove photo
+            </Button>
+          )}
+        </div>
+      )}
+      <Field label="Video URL" hint="The cooking video. YouTube links are embedded on the page.">
         <Input type="url" value={f.videoUrl} onChange={(e) => set({ videoUrl: e.target.value })} />
+      </Field>
+      <Field label="Scene clip URL" hint="An official YouTube clip of the scene with the food.">
+        <Input
+          type="url"
+          value={f.sceneVideoUrl}
+          onChange={(e) => set({ sceneVideoUrl: e.target.value })}
+        />
       </Field>
       <Field label="Source URL">
         <Input
