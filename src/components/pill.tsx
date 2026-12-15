@@ -10,7 +10,7 @@ export function RollText({ children }: { children: ReactNode }) {
       </span>
       <span
         aria-hidden="true"
-        className="absolute inset-0 flex translate-y-full items-center gap-[inherit] transition-transform duration-500 ease-site group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none"
+        className="absolute inset-0 flex translate-y-full items-center justify-center gap-[inherit] transition-transform duration-500 ease-site group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none"
       >
         {children}
       </span>

@@ -1,8 +1,8 @@
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalAction, internalMutation, internalQuery } from "./_generated/server"
-import { vKind } from "./schema"
 import { slugify } from "./lib"
+import { vKind } from "./schema"
 
 const vTitleInput = v.object({
   name: v.string(),
