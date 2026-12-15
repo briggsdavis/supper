@@ -2,6 +2,7 @@ import type { FunctionReturnType } from "convex/server"
 import type { api } from "../../convex/_generated/api"
 import { priceLabel, showtime } from "../lib.ts"
 import { DetailLink } from "./detail-link.tsx"
+import { EventBanners } from "./event-extras.tsx"
 
 export type UpcomingEvent = FunctionReturnType<typeof api.events.upcoming>[number]
 
@@ -33,6 +34,7 @@ export default function EventCard({ event }: { event: UpcomingEvent }) {
             ) : (
               <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_top,#26232a,#0c0b0d)]" />
             )}
+            <EventBanners event={event} />
             <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent px-4 pt-16 pb-4">
               {event.categories && event.categories.length > 0 && (
                 <p className="mb-2 flex flex-wrap gap-1">

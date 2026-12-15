@@ -5,7 +5,20 @@ export const MAX_PER_PERSON = 6
 // A "coming soon" dinner has no date yet; this keeps it last in date order and always upcoming.
 export const COMING_SOON_AT = Date.UTC(2100, 0, 1)
 
-export type TicketType = { id: string; name: string; priceCents: number }
+export type TicketType = {
+  id: string
+  name: string
+  priceCents: number
+  description?: string
+  includes?: string[]
+}
+
+// The ticket type added when an experience has children's tickets switched on.
+export const CHILD_TICKET_ID = "children"
+export const CHILD_TICKET_NAME = "Children's ticket"
+
+export const seatsLeft = (event: { capacity: number; sold: number }) =>
+  Math.max(0, event.capacity - event.sold)
 export type TicketLine = { typeId: string; name: string; priceCents: number; quantity: number }
 
 // Dinners made before ticket types existed have one price; treat it as General admission.

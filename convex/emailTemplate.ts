@@ -186,3 +186,32 @@ export function signInHtml(o: { link: string; copy: EmailCopy; siteUrl: string; 
   ${button(o.link, c.signInButton)}`,
   })
 }
+
+// Seats opened up for someone on an experience's waitlist.
+export function waitlistHtml(o: {
+  name: string
+  posterUrl: string | null
+  when: string
+  partySize: number
+  ticketsUrl: string
+  siteUrl: string
+}) {
+  const intro = `Seats just opened up for ${o.name}. You asked about ${o.partySize === 1 ? "1 seat" : `${o.partySize} seats`}. They go to whoever books first, so don't wait.`
+  return shell({
+    title: `Seats opened up: ${o.name}`,
+    preheader: intro,
+    siteUrl: o.siteUrl,
+    signoff: "See you at the table.",
+    body: `
+  ${heroRow(posterBackground(o.posterUrl), "Seats opened up", escape(o.name))}
+  <tr><td style="padding:28px 32px 8px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${MONO};font-size:13px;color:#f4efe6;"><tr>
+      ${column("When", escape(o.when), "50%")}
+      ${column("Party", escape(String(o.partySize)), "50%")}
+    </tr></table>
+  </td></tr>
+  ${RULE}
+  <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(intro)}</td></tr>
+  ${button(o.ticketsUrl, "Book seats")}`,
+  })
+}

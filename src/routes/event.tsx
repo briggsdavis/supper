@@ -4,6 +4,13 @@ import { Link, useParams } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { detailColumns, useDetailImage } from "../components/detail-link.tsx"
 import DinnerTickets, { DinnerFacts } from "../components/dinner-tickets.tsx"
+import {
+  EventBanners,
+  GuestGuide,
+  isSoldOut,
+  ShareButton,
+  WaitlistForm,
+} from "../components/event-extras.tsx"
 import Suggestions from "../components/suggestions.tsx"
 import { ButtonLink, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { longDate } from "../lib.ts"
@@ -63,12 +70,15 @@ export default function Event() {
         </p>
       )}
       <div className={detailColumns} data-detail-transition={imageStyle ? true : undefined}>
-        <Poster
-          url={event?.title?.posterUrl ?? preview?.imageUrl}
-          name={name}
-          style={imageStyle}
-          className="w-full max-w-120"
-        />
+        <div className="relative w-full max-w-120 overflow-hidden rounded-media">
+          <Poster
+            url={event?.title?.posterUrl ?? preview?.imageUrl}
+            name={name}
+            style={imageStyle}
+            className="w-full"
+          />
+          {event && <EventBanners event={event} large />}
+        </div>
         <div className="min-w-0">
           <h1
             ref={headingRef}
@@ -82,16 +92,25 @@ export default function Event() {
               {description}
             </p>
           )}
-          {event?.title && (
-            <ButtonLink to={`/movies/${event.title.slug}`} variant="ghost" className="mt-5">
-              About the movie
-              <ArrowRight size={16} />
-            </ButtonLink>
-          )}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {event?.title && (
+              <ButtonLink to={`/movies/${event.title.slug}`} variant="ghost">
+                About the movie
+                <ArrowRight size={16} />
+              </ButtonLink>
+            )}
+            {event?.published && (
+              <ShareButton title={`${name} · Scenes & Supper`} text={description} />
+            )}
+          </div>
           {event && (
             <>
               <DinnerFacts dinner={event} />
-              <DinnerTickets key={event._id} dinner={event} />
+              {event.published && isSoldOut(event) ? (
+                <WaitlistForm eventId={event._id} />
+              ) : (
+                <DinnerTickets key={event._id} dinner={event} />
+              )}
             </>
           )}
         </div>
@@ -108,14 +127,36 @@ export default function Event() {
         </section>
       )}
 
+      {event && <GuestGuide event={event} />}
+
       {event && event.menu.length > 0 && (
         <section className="mt-16 border-t border-white/10 pt-12">
           <h2 className="font-display text-3xl tracking-[0.04em] text-paper uppercase">Menu</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {event.menu.map((c, i) => (
-              <li key={i} className="rounded-2xl border border-white/10 p-6">
-                <p className="font-display text-2xl font-black text-paper uppercase">{c.dish}</p>
-                <p className="mt-1 font-mono text-sm text-neutral-500">{c.course}</p>
+              <li key={i} className="overflow-hidden rounded-2xl border border-white/10">
+                {c.imageUrl && (
+                  <img
+                    src={c.imageUrl}
+                    alt={c.dish}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                )}
+                <div className="p-6">
+                  <p className="font-display text-2xl font-black text-paper uppercase">{c.dish}</p>
+                  <p className="mt-1 font-mono text-sm text-neutral-500">{c.course}</p>
+                  {c.recipeSlug && (
+                    <Link
+                      to={`/recipes/${c.recipeSlug}`}
+                      className="mt-3 inline-flex items-center gap-1 text-sm text-neutral-300 underline-offset-4 hover:text-paper hover:underline"
+                    >
+                      Get the recipe
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ol>

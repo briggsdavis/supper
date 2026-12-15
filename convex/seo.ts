@@ -36,7 +36,7 @@ export const meta = query({
         movie: title?.name ?? null,
         startsAt: event.comingSoon ? null : event.startsAt,
         description: title?.synopsis ?? "",
-        imageUrl: await poster(title?.posterId),
+        imageUrl: (await poster(event.shareImageId)) ?? (await poster(title?.posterId)),
       }
     }
     if (kind === "title") {
@@ -59,7 +59,7 @@ export const meta = query({
       .withIndex("by_slug", (q) => q.eq("slug", slug))
       .unique()
     if (!recipe) return null
-    const title = await ctx.db.get("titles", recipe.titleId)
+    const title = recipe.titleId ? await ctx.db.get("titles", recipe.titleId) : null
     return {
       kind,
       name: recipe.name,

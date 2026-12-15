@@ -1,16 +1,35 @@
 import { useQuery } from "convex/react"
-import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import {
+  browse,
+  BrowseControls,
+  countCategories,
+  useBrowse,
+} from "../components/browse-controls.tsx"
 import { DetailLink } from "../components/detail-link.tsx"
 import Suggestions from "../components/suggestions.tsx"
-import { Empty, Heading, Input, Loading, Page, Poster } from "../components/ui.tsx"
+import { Empty, Heading, Loading, Page, Poster } from "../components/ui.tsx"
+import { showtime, TODAY } from "../lib.ts"
 import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
 export default function Titles() {
-  const [params, setParams] = useSearchParams()
-  const search = params.get("q") ?? ""
-  const titles = useQuery(api.titles.list, { search })
+  const b = useBrowse()
+  const search = b.search
+  const all = useQuery(api.titles.list, { after: TODAY })
+  const titles =
+    all &&
+    browse(
+      all,
+      (t) => ({
+        name: t.name,
+        kind: t.kind,
+        categories: t.categories,
+        showing: t.nextShow ? t.nextShow.startsAt : null,
+      }),
+      b,
+      (t) => [t.synopsis],
+    )
   usePageMeta(...PAGES["/movies"])
 
   return (
@@ -21,20 +40,24 @@ export default function Titles() {
       <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Find a movie or show and cook what's on screen.
       </p>
-      <Input
-        type="search"
-        value={search}
-        onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
-        placeholder="Search movies and shows"
-        aria-label="Search movies and shows"
-        className="mx-auto mt-8 block max-w-md"
-      />
+      <div className="mt-8">
+        <BrowseControls
+          b={b}
+          categories={countCategories(all, (t) => t.categories)}
+          total={all?.length ?? 0}
+          placeholder="Search movies and shows"
+        />
+      </div>
       <div className="mt-10">
         {titles === undefined ? (
           <Loading />
         ) : titles.length === 0 ? (
           <Empty>
-            {search ? `Nothing for "${search}" yet. Suggest it below.` : "No titles yet."}
+            {search
+              ? `Nothing for "${search}" yet. Suggest it below.`
+              : b.kind || b.category
+                ? "Nothing matches those filters."
+                : "No titles yet."}
           </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-x-7 gap-y-10 sm:gap-x-9 sm:gap-y-12 md:grid-cols-3 xl:grid-cols-4">
@@ -58,9 +81,14 @@ export default function Titles() {
                       {t.name}
                     </p>
                     <p className="font-mono text-xs text-neutral-500">
-                      {t.kind === "show" ? "Show" : "Movie"}
+                      {t.kind === "show" ? "TV show" : "Movie"}
                       {t.year ? ` · ${t.year}` : ""}
                     </p>
+                    {t.nextShow && (
+                      <p className="mt-0.5 font-mono text-xs text-neutral-300">
+                        Showing {showtime(t.nextShow)}
+                      </p>
+                    )}
                   </>
                 )}
               </DetailLink>

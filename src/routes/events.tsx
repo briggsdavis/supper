@@ -1,7 +1,6 @@
 import { useQuery } from "convex/react"
 import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
-import { CATEGORIES } from "../../convex/categories.ts"
 import { CategoryFilter } from "../components/category-select.tsx"
 import EventCard from "../components/event-card.tsx"
 import { Empty, Heading, Loading, Page } from "../components/ui.tsx"
@@ -11,14 +10,17 @@ import { usePageMeta } from "../seo.ts"
 
 export default function Events() {
   const events = useQuery(api.events.upcoming, { after: TODAY })
+  const filters = useQuery(api.categoryFilters.get) ?? []
   usePageMeta(...PAGES["/experiences"])
   const [params, setParams] = useSearchParams()
   const category = params.get("category") ?? ""
 
-  const categories = CATEGORIES.map((name) => ({
-    name,
-    count: events?.filter((e) => e.categories?.includes(name)).length ?? 0,
-  })).filter((c) => c.count > 0)
+  const categories = filters
+    .map((name) => ({
+      name,
+      count: events?.filter((e) => e.categories?.includes(name)).length ?? 0,
+    }))
+    .filter((c) => c.count > 0)
   const shown = events?.filter((e) => !category || e.categories?.includes(category))
   const pick = (value: string) =>
     setParams(value ? { category: value } : {}, { replace: true, preventScrollReset: true })

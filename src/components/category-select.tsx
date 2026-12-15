@@ -1,6 +1,6 @@
 import { CaretDown, Check, X } from "@phosphor-icons/react"
 import { useEffect, useId, useRef, useState, type RefObject } from "react"
-import { CATEGORIES, MAX_CATEGORIES, type Category } from "../../convex/categories.ts"
+import { CATEGORIES, type Category } from "../../convex/categories.ts"
 
 function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
@@ -34,14 +34,12 @@ export function CategoryMultiSelect({
   const ref = useRef<HTMLDivElement>(null)
   const listId = useId()
   useDismiss(ref, open, () => setOpen(false))
-  const full = value.length >= MAX_CATEGORIES
+  const full = value.length >= CATEGORIES.length
   const toggle = (c: Category) =>
     onChange(
       value.includes(c)
         ? value.filter((v) => v !== c)
-        : full
-          ? value
-          : CATEGORIES.filter((x) => x === c || value.includes(x)),
+        : CATEGORIES.filter((x) => x === c || value.includes(x)),
     )
 
   return (

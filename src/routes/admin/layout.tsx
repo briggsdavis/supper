@@ -15,8 +15,13 @@ export default function AdminLayout() {
       name: "Experiences",
       current: !section || section === "experiences",
     },
+    { to: "/admin/orders", name: "Orders", current: section === "orders" },
+    ...(access && access.role !== "admin"
+      ? [{ to: "/admin/analytics", name: "Analytics", current: section === "analytics" }]
+      : []),
     { to: "/admin/movies", name: "Movies", current: section === "movies" },
     { to: "/admin/recipes", name: "Recipes", current: section === "recipes" },
+    { to: "/admin/categories", name: "Categories", current: section === "categories" },
     {
       to: "/admin/announcement-bars",
       name: "Announcement bars",

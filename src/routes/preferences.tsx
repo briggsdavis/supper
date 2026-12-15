@@ -6,7 +6,7 @@ import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 import { RequireAuth, useMe } from "../components/auth.tsx"
 import { Alert, Button, Heading, Loading, Page } from "../components/ui.tsx"
-import { errorText } from "../lib.ts"
+import { errorText, TODAY } from "../lib.ts"
 
 export default function Preferences() {
   return (
@@ -22,7 +22,7 @@ function PreferencesPage() {
   const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/account"
   const onboarding = params.has("onboarding")
   const { me } = useMe()
-  const titles = useQuery(api.titles.list, { search: "" })
+  const titles = useQuery(api.titles.list, { after: TODAY })
 
   if (!me || titles === undefined) return <Loading />
   // Already answered: don't ask again after a later sign-in.

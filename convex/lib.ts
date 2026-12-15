@@ -58,3 +58,21 @@ export async function uniqueSlug(
     if (hit === null || hit._id === selfId) return slug
   }
 }
+
+// Super admins (and the master account) only: analytics and access.
+export async function requireSuper(ctx: AuthCtx) {
+  const userId = await requireUser(ctx)
+  const access = await accessForUser(ctx, userId)
+  if (!access || access.role === "admin") throw new ConvexError("Super admins only.")
+  return userId
+}
+
+export function cleanText(value: string | undefined, max: number) {
+  const text = value?.trim().slice(0, max)
+  return text || undefined
+}
+
+// "YYYY-MM-DD" in New York time.
+export function dayOf(ts: number) {
+  return new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+}

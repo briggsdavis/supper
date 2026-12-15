@@ -78,6 +78,8 @@ const reserveArgs = v.object({
   items: v.array(vPick),
   guests: v.array(vGuest),
   dietary: v.union(v.string(), v.null()),
+  allergies: v.optional(v.string()),
+  seating: v.optional(v.string()),
 })
 
 export const reserve = internalMutation({
@@ -154,8 +156,8 @@ export async function reserveTickets(
     }),
   ]
   const dietary = args.dietary === null ? "" : args.dietary.trim().slice(0, 500)
-  if (args.dietary !== null && !dietary)
-    throw new ConvexError("Tell us about your dietary restrictions.")
+  const allergies = args.allergies?.trim().slice(0, 500) || undefined
+  const seating = args.seating?.trim().slice(0, 500) || undefined
   const fresh = (await ctx.db.get("events", event._id)) ?? event
   const left = fresh.capacity - fresh.sold
   if (quantity > left)
@@ -173,6 +175,8 @@ export async function reserveTickets(
     items: lines,
     guests,
     dietary,
+    allergies,
+    seating,
     amountCents: lines.reduce((n, l) => n + l.priceCents * l.quantity, 0),
     status: "pending",
     checkedIn: false,

@@ -1,17 +1,33 @@
 import { getAuthUserId } from "@convex-dev/auth/server"
 import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
-import type { Doc } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { cleanCategories } from "./categories"
-import { emailOf, isAdmin, requireAdmin, uniqueSlug } from "./lib"
+import { cleanText, emailOf, isAdmin, requireAdmin, uniqueSlug } from "./lib"
 import { vCourse, vTicketType } from "./schema"
-import { COMING_SOON_AT } from "./tickets"
+import { CHILD_TICKET_ID, COMING_SOON_AT } from "./tickets"
 import { withPoster } from "./titles"
+
+const url = (ctx: QueryCtx, id: Id<"_storage"> | undefined) => (id ? ctx.storage.getUrl(id) : null)
+
+// Course photos and the recipe each course was published as.
+export async function menuOf(ctx: QueryCtx, event: Doc<"events">) {
+  return await Promise.all(
+    event.menu.map(async (c) => {
+      const recipe = c.recipeId ? await ctx.db.get("recipes", c.recipeId) : null
+      return { ...c, imageUrl: await url(ctx, c.imageId), recipeSlug: recipe?.slug ?? null }
+    }),
+  )
+}
 
 async function withTitle(ctx: QueryCtx, event: Doc<"events">) {
   const title = await ctx.db.get("titles", event.titleId)
-  return { ...event, title: title && (await withPoster(ctx, title)) }
+  return {
+    ...event,
+    categories: cleanCategories(event.categories) as string[] | undefined,
+    title: title && (await withPoster(ctx, title)),
+  }
 }
 
 export const upcoming = query({
@@ -39,7 +55,15 @@ export const get = query({
       const userId = await getAuthUserId(ctx)
       if (userId === null || !(await isAdmin(ctx, userId))) return null
     }
-    return await withTitle(ctx, event)
+    const waitlisted = await ctx.db
+      .query("waitlist")
+      .withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+      .take(1)
+    return {
+      ...(await withTitle(ctx, event)),
+      menu: await menuOf(ctx, event),
+      hasWaitlist: waitlisted.length > 0,
+    }
   },
 })
 
@@ -58,7 +82,13 @@ export const byId = query({
   args: { id: v.id("events") },
   handler: async (ctx, args) => {
     await requireAdmin(ctx)
-    return await ctx.db.get("events", args.id)
+    const event = await ctx.db.get("events", args.id)
+    if (event === null) return null
+    return {
+      ...event,
+      menu: await menuOf(ctx, event),
+      shareImageUrl: await url(ctx, event.shareImageId),
+    }
   },
 })
 
@@ -77,17 +107,38 @@ export const save = mutation({
     note: v.optional(v.string()),
     categories: v.optional(v.array(v.string())),
     published: v.boolean(),
+    runtimeMinutes: v.optional(v.number()),
+    ageGuidance: v.optional(v.string()),
+    accessibility: v.optional(v.string()),
+    nonAlcoholic: v.optional(v.string()),
+    childTickets: v.optional(v.boolean()),
+    sellingFast: v.optional(v.boolean()),
+    greatForKids: v.optional(v.boolean()),
+    shareImageId: v.optional(v.id("_storage")),
   },
   returns: v.id("events"),
   handler: async (ctx, { id, ...fields }) => {
     await requireAdmin(ctx)
     const title = await ctx.db.get("titles", fields.titleId)
     if (title === null) throw new ConvexError("Pick a title.")
-    const ticketTypes = fields.ticketTypes.map((t) => ({
-      id: t.id.trim(),
-      name: t.name.trim().slice(0, 60),
-      priceCents: t.priceCents,
-    }))
+    const childTickets = fields.childTickets === true
+    const ticketTypes = fields.ticketTypes
+      .filter((t) => childTickets || t.id !== CHILD_TICKET_ID)
+      .map((t) => {
+        const includes = (t.includes ?? []).map((l) => l.trim().slice(0, 200)).filter(Boolean)
+        return {
+          id: t.id.trim(),
+          name: t.name.trim().slice(0, 60),
+          priceCents: t.priceCents,
+          description: cleanText(t.description, 200),
+          includes: includes.length ? includes.slice(0, 12) : undefined,
+        }
+      })
+    if (childTickets && !ticketTypes.some((t) => t.id === CHILD_TICKET_ID))
+      throw new ConvexError("Add a price for the children's ticket.")
+    const runtime = fields.runtimeMinutes
+    if (runtime !== undefined && (!Number.isInteger(runtime) || runtime < 1 || runtime > 1440))
+      throw new ConvexError("Runtime must be a whole number of minutes.")
     if (ticketTypes.length === 0) throw new ConvexError("Add at least one ticket type.")
     if (ticketTypes.length > 10) throw new ConvexError("Use at most 10 ticket types.")
     for (const t of ticketTypes) {
@@ -134,6 +185,21 @@ export const save = mutation({
       note: fields.note?.trim() || undefined,
       categories: cleanCategories(fields.categories),
       menu: fields.menu.filter((c) => c.dish.trim()),
+      runtimeMinutes: runtime,
+      ageGuidance: cleanText(fields.ageGuidance, 300),
+      accessibility: cleanText(fields.accessibility, 1000),
+      nonAlcoholic: cleanText(fields.nonAlcoholic, 500),
+      childTickets: childTickets || undefined,
+      sellingFast: fields.sellingFast || undefined,
+      greatForKids: fields.greatForKids || undefined,
+    }
+    // Delete photos this save drops.
+    if (old !== null) {
+      const kept = new Set(doc.menu.map((c) => c.imageId))
+      for (const c of old.menu)
+        if (c.imageId && !kept.has(c.imageId)) await ctx.storage.delete(c.imageId)
+      if (old.shareImageId && old.shareImageId !== doc.shareImageId)
+        await ctx.storage.delete(old.shareImageId)
     }
     const eventId = id === undefined ? await ctx.db.insert("events", doc) : id
     if (old !== null) await ctx.db.replace("events", eventId, doc)
@@ -170,7 +236,12 @@ export const guests = query({
         .filter((o) => o.status === "paid")
         .map(async (o) => {
           const user = await ctx.db.get("users", o.userId)
-          return { ...o, name: user?.name ?? "", email: await emailOf(ctx, o.userId) }
+          const name = user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() : ""
+          return {
+            ...o,
+            name: name || user?.name || "",
+            email: await emailOf(ctx, o.userId),
+          }
         }),
     )
   },

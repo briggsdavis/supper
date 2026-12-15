@@ -50,6 +50,8 @@ export const checkout = action({
     items: v.array(vPick),
     guests: v.array(vGuest),
     dietary: v.union(v.string(), v.null()),
+    allergies: v.optional(v.string()),
+    seating: v.optional(v.string()),
   },
   returns: v.string(),
   handler: async (ctx, args): Promise<string> => {

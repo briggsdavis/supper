@@ -4,7 +4,7 @@ import { api } from "../../../convex/_generated/api"
 import { ButtonLink, Empty, Loading } from "../../components/ui.tsx"
 
 export default function AdminRecipes() {
-  const recipes = useQuery(api.recipes.list)
+  const recipes = useQuery(api.recipes.list, {})
   return (
     <div>
       <div className="flex items-center justify-between">

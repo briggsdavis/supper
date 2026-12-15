@@ -1,31 +1,29 @@
 import { ListBullets, SquaresFour } from "@phosphor-icons/react"
 import { useQuery } from "convex/react"
-import { useSearchParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import {
+  browse,
+  BrowseControls,
+  countCategories,
+  useBrowse,
+} from "../components/browse-controls.tsx"
 import ChromeArrow from "../components/chrome-arrow.tsx"
 import { DetailLink } from "../components/detail-link.tsx"
-import { Empty, Heading, Input, Loading, Page, Select } from "../components/ui.tsx"
-import { recipeImage } from "../lib.ts"
+import { Empty, Heading, Loading, Page, Select } from "../components/ui.tsx"
+import { recipeImage, TODAY } from "../lib.ts"
 import { PAGES } from "../page-meta.ts"
 import { usePageMeta } from "../seo.ts"
 
 const COURSES = ["To start", "Main", "Dessert", "Drink"]
 
 export default function Recipes() {
-  const [params, setParams] = useSearchParams()
-  const search = params.get("q") ?? ""
+  const b = useBrowse()
+  const { params, update, search } = b
   const course = params.get("course") ?? ""
   const movie = params.get("movie") ?? ""
   const view = params.get("view") === "list" ? "list" : "gallery"
-  const recipes = useQuery(api.recipes.list)
+  const recipes = useQuery(api.recipes.list, { after: TODAY })
   usePageMeta(...PAGES["/recipes"])
-
-  const update = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next, { replace: true, preventScrollReset: true })
-  }
 
   const courses = recipes
     ? [
@@ -40,16 +38,21 @@ export default function Recipes() {
         ).values(),
       ].sort((a, b) => a.name.localeCompare(b.name))
     : []
-  const q = search.trim().toLowerCase()
-  const shown = recipes?.filter(
-    (r) =>
-      (!course || r.course === course) &&
-      (!movie || r.title?.slug === movie) &&
-      (!q ||
-        [r.name, r.summary, r.title?.name, ...r.ingredients].some((s) =>
-          s?.toLowerCase().includes(q),
-        )),
-  )
+  const shown =
+    recipes &&
+    browse(
+      recipes.filter(
+        (r) => (!course || r.course === course) && (!movie || r.title?.slug === movie),
+      ),
+      (r) => ({
+        name: r.name,
+        kind: r.title?.kind,
+        categories: r.title?.categories ?? [],
+        showing: r.showing,
+      }),
+      b,
+      (r) => [r.summary, r.title?.name ?? "", ...r.ingredients],
+    )
 
   return (
     <Page wide className="max-sm:px-4">
@@ -59,21 +62,21 @@ export default function Recipes() {
       <p className="mx-auto mt-4 max-w-xl text-center text-neutral-400">
         Every dish from every dinner. Cook it at home.
       </p>
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <Input
-          type="search"
-          value={search}
-          onChange={(e) => update("q", e.target.value)}
+      <div className="mt-8">
+        <BrowseControls
+          b={b}
+          categories={countCategories(recipes, (r) => r.title?.categories ?? [])}
+          total={recipes?.length ?? 0}
           placeholder="Search dishes, ingredients or movies"
-          aria-label="Search recipes"
-          className="max-w-md"
         />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         {movies.length > 1 && (
           <Select
             value={movie}
             onChange={(e) => update("movie", e.target.value)}
             aria-label="Search by movie"
-            className="w-auto max-w-xs pr-10"
+            className="w-auto! max-w-xs pr-10"
           >
             <option value="">All movies</option>
             {movies.map((m) => (
@@ -132,10 +135,14 @@ export default function Recipes() {
         {shown === undefined ? (
           <Loading />
         ) : shown.length === 0 ? (
-          <Empty>{search || course || movie ? "No recipes match that." : "No recipes yet."}</Empty>
+          <Empty>
+            {search || course || movie || b.kind || b.category
+              ? "No recipes match that."
+              : "No recipes yet."}
+          </Empty>
         ) : (
           <div
-            key={`${view}|${course}|${movie}`}
+            key={`${view}|${course}|${movie}|${b.kind}|${b.category}|${b.sort}`}
             className={`motion-safe:animate-[supper-view-in_0.55s_var(--ease-site)_both] ${
               view === "list"
                 ? "divide-y divide-white/10 border-y border-white/10"

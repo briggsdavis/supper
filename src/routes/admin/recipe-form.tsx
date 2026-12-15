@@ -14,13 +14,16 @@ export default function AdminRecipeForm() {
   const [params] = useSearchParams()
   const recipe = useQuery(api.recipes.byId, id ? { id } : "skip")
   const titles = useQuery(api.titles.all)
-  if ((id && recipe === undefined) || titles === undefined) return <Loading />
+  const events = useQuery(api.events.all)
+  if ((id && recipe === undefined) || titles === undefined || events === undefined)
+    return <Loading />
   const fromMovie = params.get("title") as Id<"titles"> | null
   return (
     <Form
       key={id ?? "new"}
       recipe={recipe ?? null}
       titles={titles}
+      events={events}
       initialTitleId={recipe?.titleId ?? fromMovie ?? ""}
       backTo={fromMovie ? `/admin/movies/${fromMovie}` : "/admin/recipes"}
     />
@@ -32,11 +35,13 @@ const lines = (s: string) => s.split("\n")
 function Form({
   recipe,
   titles,
+  events,
   initialTitleId,
   backTo,
 }: {
   recipe: (Doc<"recipes"> & { imageUrl: string | null }) | null
   titles: Doc<"titles">[]
+  events: (Doc<"events"> & { title: Doc<"titles"> | null })[]
   initialTitleId: string
   backTo: string
 }) {
@@ -46,6 +51,7 @@ function Form({
   const navigate = useNavigate()
   const [f, setF] = useState({
     titleId: initialTitleId,
+    eventId: recipe?.eventId ?? "",
     name: recipe?.name ?? "",
     summary: recipe?.summary ?? "",
     course: recipe?.course ?? "",
@@ -97,7 +103,8 @@ function Form({
         try {
           await save({
             id: recipe?._id,
-            titleId: f.titleId as Id<"titles">,
+            titleId: (f.titleId || undefined) as Id<"titles"> | undefined,
+            eventId: (f.eventId || undefined) as Id<"events"> | undefined,
             name: f.name,
             summary: f.summary,
             course: f.course,
@@ -116,15 +123,39 @@ function Form({
       }}
     >
       <h1 className="font-display text-4xl text-paper">{recipe ? "Edit recipe" : "New recipe"}</h1>
-      <Field label="Movie">
-        <Select value={f.titleId} onChange={(e) => set({ titleId: e.target.value })} required>
-          <option value="" disabled>
-            Pick a movie
-          </option>
+      <Field label="Movie or show" hint="Optional">
+        <Select value={f.titleId} onChange={(e) => set({ titleId: e.target.value })}>
+          <option value="">None (standalone recipe)</option>
           {titles.map((t) => (
             <option key={t._id} value={t._id}>
               {t.name}
               {t.year ? ` (${t.year})` : ""}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Experience" hint="Optional. Links the recipe to the dinner it was served at.">
+        <Select
+          value={f.eventId}
+          onChange={(e) => {
+            const event = events.find((ev) => ev._id === e.target.value)
+            set({
+              eventId: e.target.value,
+              ...(event && !f.titleId ? { titleId: event.titleId } : {}),
+            })
+          }}
+        >
+          <option value="">None</option>
+          {events.map((ev) => (
+            <option key={ev._id} value={ev._id}>
+              {ev.title?.name ?? "Experience"} ·{" "}
+              {ev.comingSoon
+                ? "Coming soon"
+                : new Date(ev.startsAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
             </option>
           ))}
         </Select>

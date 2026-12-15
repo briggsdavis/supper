@@ -4,6 +4,8 @@ import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
+import { cleanCategories } from "../../../convex/categories.ts"
+import { CategoryMultiSelect } from "../../components/category-select.tsx"
 import MediaGalleryAdmin from "../../components/media-gallery-admin.tsx"
 import {
   Alert,
@@ -39,6 +41,7 @@ function Form({ title }: { title: Title | null }) {
     year: title?.year ? String(title.year) : "",
     synopsis: title?.synopsis ?? "",
     experience: title?.experience ?? "",
+    categories: cleanCategories(title?.categories) ?? [],
   })
   const [poster, setPoster] = useState<{ id?: Id<"_storage">; url: string | null }>({
     id: title?.posterId,
@@ -83,6 +86,7 @@ function Form({ title }: { title: Title | null }) {
               synopsis: f.synopsis,
               experience: f.experience,
               posterId: poster.id,
+              categories: f.categories,
             })
             navigate(`/admin/movies/${id}`, { replace: true })
             setBusy(false)
@@ -109,6 +113,16 @@ function Form({ title }: { title: Title | null }) {
           <Field label="Year">
             <Input type="number" value={f.year} onChange={(e) => set({ year: e.target.value })} />
           </Field>
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-sm text-neutral-400">Categories</span>
+          <CategoryMultiSelect
+            value={f.categories}
+            onChange={(categories) => set({ categories })}
+          />
+          <span className="block text-xs text-neutral-500">
+            Pick as many as fit. Guests filter Movies and Recipes by these.
+          </span>
         </div>
         <Field label="Synopsis">
           <Textarea

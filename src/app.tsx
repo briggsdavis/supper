@@ -1,4 +1,4 @@
-import { useQuery_experimental } from "convex/react"
+import { useMutation, useQuery_experimental } from "convex/react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router"
 import { api } from "../convex/_generated/api"
@@ -143,6 +143,29 @@ function MobileMenu({
   )
 }
 
+// A random id this browser keeps, so a visitor is counted once a day. Nothing personal.
+function visitorId() {
+  try {
+    let id = localStorage.getItem("supper:visitor")
+    if (!id) {
+      id = crypto.randomUUID().replaceAll("-", "").slice(0, 24)
+      localStorage.setItem("supper:visitor", id)
+    }
+    return id
+  } catch {
+    return crypto.randomUUID().replaceAll("-", "").slice(0, 24)
+  }
+}
+
+function referrerHost() {
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, "") : ""
+    return host && host !== window.location.hostname.replace(/^www\./, "") ? host : ""
+  } catch {
+    return ""
+  }
+}
+
 export default function App() {
   useSmoothScroll()
   const { me, loading } = useMe()
@@ -157,6 +180,25 @@ export default function App() {
   useLayoutEffect(() => routeEntered(pathname), [pathname, key])
   // The Meta Pixel snippet in index.html fires PageView on first load; this is a
   // single-page app, so fire one on each client-side navigation after that too.
+  const track = useMutation(api.analytics.track)
+  const firstView = useRef(true)
+  useEffect(() => {
+    if (pathname.startsWith("/admin")) return
+    // A visit starts on the first page a tab opens, not on every reload.
+    let first = firstView.current
+    firstView.current = false
+    try {
+      if (sessionStorage.getItem("supper:visit")) first = false
+      sessionStorage.setItem("supper:visit", "1")
+    } catch {}
+    track({
+      path: pathname,
+      visitor: visitorId(),
+      device: window.matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop",
+      // Where the visit came from, on its first page only: another site's host, or direct.
+      referrer: first ? referrerHost() : undefined,
+    }).catch(() => {})
+  }, [pathname, key, track])
   const firstRoute = useRef(true)
   useEffect(() => {
     if (firstRoute.current) {

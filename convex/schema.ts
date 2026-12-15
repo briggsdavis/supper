@@ -2,11 +2,20 @@ import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
 
 export const vKind = v.union(v.literal("movie"), v.literal("show"))
-export const vCourse = v.object({ course: v.string(), dish: v.string() })
+export const vCourse = v.object({
+  course: v.string(),
+  dish: v.string(),
+  imageId: v.optional(v.id("_storage")),
+  // Set once the course has been published as a recipe.
+  recipeId: v.optional(v.id("recipes")),
+})
 export const vTicketType = v.object({
   id: v.string(),
   name: v.string(),
   priceCents: v.number(),
+  description: v.optional(v.string()),
+  // "What's included" bullet points, shown under Learn more.
+  includes: v.optional(v.array(v.string())),
 })
 export const vTicketLine = v.object({
   typeId: v.string(),
@@ -87,6 +96,7 @@ export default defineSchema({
     synopsis: v.string(),
     experience: v.optional(v.string()),
     posterId: v.optional(v.id("_storage")),
+    categories: v.optional(v.array(v.string())),
   })
     .index("by_slug", ["slug"])
     .searchIndex("search_name", { searchField: "name" }),
@@ -99,7 +109,9 @@ export default defineSchema({
   }).index("by_titleId_and_order", ["titleId", "order"]),
 
   recipes: defineTable({
-    titleId: v.id("titles"),
+    // Both optional: a recipe can stand alone.
+    titleId: v.optional(v.id("titles")),
+    eventId: v.optional(v.id("events")),
     slug: v.string(),
     name: v.string(),
     summary: v.string(),
@@ -112,7 +124,8 @@ export default defineSchema({
     steps: v.array(v.string()),
   })
     .index("by_slug", ["slug"])
-    .index("by_titleId", ["titleId"]),
+    .index("by_titleId", ["titleId"])
+    .index("by_eventId", ["eventId"]),
 
   events: defineTable({
     slug: v.string(),
@@ -130,6 +143,17 @@ export default defineSchema({
     note: v.optional(v.string()),
     categories: v.optional(v.array(v.string())),
     published: v.boolean(),
+    // Guest guide.
+    runtimeMinutes: v.optional(v.number()),
+    ageGuidance: v.optional(v.string()),
+    accessibility: v.optional(v.string()),
+    nonAlcoholic: v.optional(v.string()),
+    // On: a "Children's ticket" type is offered. Off: children need a regular ticket.
+    childTickets: v.optional(v.boolean()),
+    sellingFast: v.optional(v.boolean()),
+    greatForKids: v.optional(v.boolean()),
+    // Link preview image; the movie poster when not set.
+    shareImageId: v.optional(v.id("_storage")),
   })
     .index("by_slug", ["slug"])
     .index("by_titleId", ["titleId"])
@@ -143,6 +167,8 @@ export default defineSchema({
     items: v.optional(v.array(vTicketLine)),
     guests: v.optional(v.array(v.object({ firstName: v.string(), lastName: v.string() }))),
     dietary: v.optional(v.string()),
+    allergies: v.optional(v.string()),
+    seating: v.optional(v.string()),
     amountCents: v.number(),
     status: vOrderStatus,
     squareOrderId: v.optional(v.string()),
@@ -154,6 +180,44 @@ export default defineSchema({
     .index("by_eventId", ["eventId"])
     .index("by_userId_and_eventId", ["userId", "eventId"])
     .index("by_squareOrderId", ["squareOrderId"]),
+
+  waitlist: defineTable({
+    eventId: v.id("events"),
+    email: v.string(),
+    partySize: v.number(),
+    offeredAt: v.optional(v.number()),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_eventId_and_email", ["eventId", "email"]),
+
+  comments: defineTable({
+    titleId: v.id("titles"),
+    userId: v.id("users"),
+    text: v.string(),
+  }).index("by_titleId", ["titleId"]),
+
+  // One document: which categories show as filters on the site.
+  categorySettings: defineTable({ filters: v.array(v.string()) }),
+
+  // First-party analytics, counted per day: views and visitors, plus views by page,
+  // referrer and device. `day` is YYYY-MM-DD in New York time.
+  analyticsDaily: defineTable({
+    day: v.string(),
+    metric: v.union(
+      v.literal("views"),
+      v.literal("visitors"),
+      v.literal("page"),
+      v.literal("referrer"),
+      v.literal("device"),
+    ),
+    key: v.string(),
+    count: v.number(),
+  }).index("by_day_and_metric_and_key", ["day", "metric", "key"]),
+  // Which anonymous browser ids were already counted on a day.
+  analyticsVisitors: defineTable({ visitor: v.string(), day: v.string() }).index(
+    "by_visitor_and_day",
+    ["visitor", "day"],
+  ),
 
   suggestions: defineTable({
     userId: v.id("users"),

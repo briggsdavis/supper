@@ -10,8 +10,11 @@
 
 import type * as access from "../access.js";
 import type * as alerts from "../alerts.js";
+import type * as analytics from "../analytics.js";
 import type * as auth from "../auth.js";
 import type * as categories from "../categories.js";
+import type * as categoryFilters from "../categoryFilters.js";
+import type * as comments from "../comments.js";
 import type * as email from "../email.js";
 import type * as emailCopy from "../emailCopy.js";
 import type * as emailTemplate from "../emailTemplate.js";
@@ -33,6 +36,7 @@ import type * as suggestions from "../suggestions.js";
 import type * as tickets from "../tickets.js";
 import type * as titles from "../titles.js";
 import type * as users from "../users.js";
+import type * as waitlist from "../waitlist.js";
 
 import type {
   ApiFromModules,
@@ -43,8 +47,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   alerts: typeof alerts;
+  analytics: typeof analytics;
   auth: typeof auth;
   categories: typeof categories;
+  categoryFilters: typeof categoryFilters;
+  comments: typeof comments;
   email: typeof email;
   emailCopy: typeof emailCopy;
   emailTemplate: typeof emailTemplate;
@@ -66,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   tickets: typeof tickets;
   titles: typeof titles;
   users: typeof users;
+  waitlist: typeof waitlist;
 }>;
 
 /**

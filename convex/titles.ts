@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
+import { cleanCategories } from "./categories"
 import { requireAdmin, uniqueSlug, withRecipeImage } from "./lib"
 import { removeAllMedia, titleMedia } from "./media"
 import { vKind } from "./schema"
@@ -9,17 +10,34 @@ export async function withPoster(ctx: QueryCtx, title: Doc<"titles">) {
   return { ...title, posterUrl: title.posterId ? await ctx.storage.getUrl(title.posterId) : null }
 }
 
+export type NextShow = { startsAt: number; slug: string; comingSoon: boolean }
+
+// Each title's next published experience: the "showing date" movies sort by.
+export async function nextShows(ctx: QueryCtx, after: number) {
+  const events = await ctx.db
+    .query("events")
+    .withIndex("by_published_and_startsAt", (q) => q.eq("published", true).gte("startsAt", after))
+    .take(300)
+  const next = new Map<string, NextShow>()
+  for (const e of events)
+    if (!next.has(e.titleId))
+      next.set(e.titleId, { startsAt: e.startsAt, slug: e.slug, comingSoon: e.comingSoon === true })
+  return next
+}
+
+// Every title, for the Movies page to search, filter and sort.
 export const list = query({
-  args: { search: v.string() },
+  args: { after: v.number() },
   handler: async (ctx, args) => {
-    const q = args.search.trim()
-    const titles = q
-      ? await ctx.db
-          .query("titles")
-          .withSearchIndex("search_name", (s) => s.search("name", q))
-          .take(40)
-      : await ctx.db.query("titles").order("desc").take(60)
-    return await Promise.all(titles.map((t) => withPoster(ctx, t)))
+    const titles = await ctx.db.query("titles").order("desc").take(500)
+    const next = await nextShows(ctx, args.after)
+    return await Promise.all(
+      titles.map(async (t) => ({
+        ...(await withPoster(ctx, t)),
+        categories: cleanCategories(t.categories) ?? [],
+        nextShow: next.get(t._id) ?? null,
+      })),
+    )
   },
 })
 
@@ -83,6 +101,7 @@ export const get = query({
       .take(20)
     return {
       ...(await withPoster(ctx, title)),
+      categories: cleanCategories(title.categories) ?? [],
       recipes: await Promise.all(recipes.map((recipe) => withRecipeImage(ctx, recipe))),
       events: events.filter((e) => e.published),
       media: await titleMedia(ctx, title._id),
@@ -125,6 +144,7 @@ export const save = mutation({
     synopsis: v.string(),
     experience: v.optional(v.string()),
     posterId: v.optional(v.id("_storage")),
+    categories: v.optional(v.array(v.string())),
   },
   returns: v.id("titles"),
   handler: async (ctx, { id, ...fields }) => {
@@ -146,6 +166,7 @@ export const save = mutation({
       slug,
       synopsis: fields.synopsis.trim(),
       experience: fields.experience?.trim() || undefined,
+      categories: cleanCategories(fields.categories),
     }
     if (id === undefined) return await ctx.db.insert("titles", doc)
     const old = await ctx.db.get("titles", id)
@@ -170,7 +191,13 @@ export const remove = mutation({
       .query("recipes")
       .withIndex("by_titleId", (q) => q.eq("titleId", args.id))
       .take(200)
-    for (const r of recipes) await ctx.db.delete("recipes", r._id)
+    // Recipes stay, as standalone recipes.
+    for (const r of recipes) await ctx.db.patch("recipes", r._id, { titleId: undefined })
+    const comments = await ctx.db
+      .query("comments")
+      .withIndex("by_titleId", (q) => q.eq("titleId", args.id))
+      .take(1000)
+    for (const c of comments) await ctx.db.delete("comments", c._id)
     await removeAllMedia(ctx, args.id)
     const title = await ctx.db.get("titles", args.id)
     if (title?.posterId) await ctx.storage.delete(title.posterId)

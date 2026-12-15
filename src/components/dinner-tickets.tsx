@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   CalendarBlank,
+  CaretDown,
   CaretRight,
   Clock,
   MapPin,
@@ -47,7 +48,7 @@ const formatCounts = (counts: Counts) =>
     .filter(([, n]) => n > 0)
     .map(([id, n]) => `${id}:${n}`)
     .join(",")
-const steps = ["Tickets", "Guests", "Dietary", "Review"]
+const steps = ["Tickets", "Guests", "Requests", "Review"]
 
 type Guest = { firstName: string; lastName: string }
 const blank: Guest = { firstName: "", lastName: "" }
@@ -98,8 +99,8 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
   const [name, setNameDraft] = useState<{ firstName: string; lastName: string } | null>(null)
   const draft = name ?? { firstName: me?.firstName ?? "", lastName: me?.lastName ?? "" }
   const [guests, setGuests] = useState<Guest[]>([])
-  const [hasDiet, setHasDiet] = useState<boolean | null>(null)
-  const [diet, setDiet] = useState("")
+  const [requests, setRequests] = useState({ allergies: "", dietary: "", seating: "" })
+  const [learnMore, setLearnMore] = useState<string | null>(null)
   const held = useQuery(api.orders.heldFor, isAuthenticated ? { eventId: dinner._id } : "skip") ?? 0
   const types = ticketTypesOf(dinner)
   const seatsLeft = Math.max(0, dinner.capacity - dinner.sold)
@@ -130,7 +131,6 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
   const canContinue = qty >= MIN_SEATS && qty <= limit
   const others = Array.from({ length: qty - 1 }, (_, i) => guests[i] ?? blank)
   const needsName = !me?.hasFullName
-  const dietReady = hasDiet === false || (hasDiet === true && !!diet.trim())
   const guestsReady = (!needsName || filled(draft)) && others.every(filled)
   const setGuest = (i: number, g: Guest) => {
     const next = [...others]
@@ -195,7 +195,7 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
             tabIndex={-1}
             className="mb-5 text-2xl font-semibold tracking-tight focus:outline-none"
           >
-            {["Select tickets", "Guest names", "Dietary restrictions", "Review your order"][step]}
+            {["Select tickets", "Guest names", "Requests", "Review your order"][step]}
           </h2>
           {step === 0 && (
             <div className="space-y-3">
@@ -206,11 +206,43 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                     key={type.id}
                     className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white/[0.025] px-4 py-5 sm:px-5"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-lg font-semibold">{type.name}</h3>
+                      {type.description && (
+                        <p className="mt-1 text-sm text-muted">{type.description}</p>
+                      )}
                       <p className="mt-2 text-lg font-semibold tabular-nums">
                         {dollars.format(type.priceCents / 100)}
                       </p>
+                      {type.includes && type.includes.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            aria-expanded={learnMore === type.id}
+                            aria-controls={`includes-${type.id}`}
+                            onClick={() => setLearnMore(learnMore === type.id ? null : type.id)}
+                            className="mt-2 inline-flex items-center gap-1.5 text-sm text-paper underline-offset-4 hover:underline"
+                          >
+                            Learn more
+                            <CaretDown
+                              size={14}
+                              weight="bold"
+                              aria-hidden="true"
+                              className={`transition-transform duration-300 ${learnMore === type.id ? "rotate-180" : ""}`}
+                            />
+                          </button>
+                          <div
+                            id={`includes-${type.id}`}
+                            className={`grid transition-[grid-template-rows] duration-300 ease-site ${learnMore === type.id ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+                          >
+                            <ul className="list-disc space-y-1 overflow-hidden pl-5 text-sm text-neutral-300 [&>li:first-child]:mt-2">
+                              {type.includes.map((line, i) => (
+                                <li key={i}>{line}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </>
+                      )}
                     </div>
                     <div
                       role="group"
@@ -295,38 +327,32 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
             </div>
           )}
           {step === 2 && (
-            <fieldset className="rounded-xl border border-line p-4 text-sm">
-              <legend className="sr-only">Dietary restrictions</legend>
-              <p className="font-medium">Does anyone in your party have dietary restrictions?</p>
-              <div className="mt-3 flex gap-2">
-                {[true, false].map((value) => (
-                  <Button
-                    key={String(value)}
-                    type="button"
-                    variant={hasDiet === value ? undefined : "ghost"}
-                    aria-pressed={hasDiet === value}
-                    onClick={() => {
-                      setHasDiet(value)
-                      if (!value) goTo(3)
-                    }}
-                  >
-                    {value ? "Yes" : "No"}
-                  </Button>
-                ))}
-              </div>
-              {hasDiet && (
-                <div className="mt-4">
-                  <Field label="Tell us what we should know">
-                    <Textarea
-                      value={diet}
-                      onChange={(e) => setDiet(e.target.value)}
-                      maxLength={500}
-                      required
-                      autoFocus
-                    />
-                  </Field>
-                </div>
-              )}
+            <fieldset className="space-y-4 rounded-xl border border-line p-4 text-sm">
+              <legend className="sr-only">Requests</legend>
+              <p className="text-muted">
+                All optional. The kitchen and front of house see these for your party.
+              </p>
+              <Field label="Allergies" hint="Who, and what they're allergic to">
+                <Textarea
+                  value={requests.allergies}
+                  onChange={(e) => setRequests({ ...requests, allergies: e.target.value })}
+                  maxLength={500}
+                />
+              </Field>
+              <Field label="Dietary requests" hint="Vegetarian, no pork, gluten free…">
+                <Textarea
+                  value={requests.dietary}
+                  onChange={(e) => setRequests({ ...requests, dietary: e.target.value })}
+                  maxLength={500}
+                />
+              </Field>
+              <Field label="Seating requests" hint="Anyone you'd like to sit with">
+                <Textarea
+                  value={requests.seating}
+                  onChange={(e) => setRequests({ ...requests, seating: e.target.value })}
+                  maxLength={500}
+                />
+              </Field>
             </fieldset>
           )}
           {step === 3 && (
@@ -355,10 +381,21 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                   </div>
                 ),
               )}
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3">
-                <dt>Dietary restrictions</dt>
-                <dd className="text-muted">{hasDiet ? diet.trim() : "None"}</dd>
-              </div>
+              {(
+                [
+                  ["Allergies", requests.allergies],
+                  ["Dietary requests", requests.dietary],
+                  ["Seating requests", requests.seating],
+                ] as const
+              ).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3"
+                >
+                  <dt>{label}</dt>
+                  <dd className="text-muted">{value.trim() || "None"}</dd>
+                </div>
+              ))}
             </dl>
           )}
           {error && (
@@ -387,16 +424,11 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
             )}
             {step > 0 && canContinue && !loading && !isAuthenticated ? (
               <ButtonLink to={signInPath}>Sign in</ButtonLink>
-            ) : step === 2 && !hasDiet ? null : step < 3 ? (
+            ) : step < 3 ? (
               <Button
                 type="button"
                 className="min-h-12 min-w-28 sm:min-w-40"
-                disabled={
-                  busy ||
-                  !canContinue ||
-                  (step === 1 && (loading || !guestsReady)) ||
-                  (step === 2 && !dietReady)
-                }
+                disabled={busy || !canContinue || (step === 1 && (loading || !guestsReady))}
                 onClick={async () => {
                   if (step !== 1) return goTo(step + 1)
                   setBusy(true)
@@ -429,7 +461,9 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                       eventId: dinner._id,
                       items: lines.map((l) => ({ typeId: l.id, quantity: l.quantity })),
                       guests: others,
-                      dietary: hasDiet ? diet : null,
+                      dietary: requests.dietary.trim() || null,
+                      allergies: requests.allergies,
+                      seating: requests.seating,
                     })
                   } catch (e) {
                     setError(errorText(e))

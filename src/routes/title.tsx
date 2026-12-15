@@ -2,6 +2,7 @@ import { useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { useParams } from "react-router"
 import { api } from "../../convex/_generated/api"
+import Comments from "../components/comments.tsx"
 import { DetailLink, useDetailImage } from "../components/detail-link.tsx"
 import MovieMosaic from "../components/movie-mosaic.tsx"
 import Suggestions from "../components/suggestions.tsx"
@@ -57,6 +58,7 @@ export default function Title() {
       )}
 
       {title && <TitleRecipes title={title} />}
+      {title && <Comments titleId={title._id} />}
     </Page>
   )
 }
