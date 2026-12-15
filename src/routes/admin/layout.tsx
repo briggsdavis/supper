@@ -9,43 +9,39 @@ export default function AdminLayout() {
   const { pathname, search, hash } = useLocation()
   const section = pathname.split("/")[2]
   const access = useQuery(api.access.me)
-  const pages = [
+  const isSuper = !!access && access.role !== "admin"
+  const page = (to: string, name: string) => ({ to, name, current: section === to.split("/")[2] })
+  const groups = [
     {
-      to: "/admin/experiences",
-      name: "Experiences",
-      current: !section || section === "experiences",
-    },
-    { to: "/admin/orders", name: "Orders", current: section === "orders" },
-    ...(access && access.role !== "admin"
-      ? [{ to: "/admin/analytics", name: "Analytics", current: section === "analytics" }]
-      : []),
-    { to: "/admin/movies", name: "Movies", current: section === "movies" },
-    { to: "/admin/recipes", name: "Recipes", current: section === "recipes" },
-    { to: "/admin/categories", name: "Categories", current: section === "categories" },
-    {
-      to: "/admin/announcement-bars",
-      name: "Announcement bars",
-      current: section === "announcement-bars",
+      title: "Website management",
+      pages: [
+        page("/admin/movies", "Movies"),
+        page("/admin/recipes", "Recipes"),
+        page("/admin/categories", "Categories"),
+        page("/admin/how-it-works", "How it works"),
+        page("/admin/emails", "Email signups"),
+        ...(isSuper ? [page("/admin/access", "Access")] : []),
+      ],
     },
     {
-      to: "/admin/how-it-works",
-      name: "How it works",
-      current: section === "how-it-works",
-    },
-    { to: "/admin/popups", name: "Popups", current: section === "popups" },
-    {
-      to: "/admin/emails",
-      name: "Email signups",
-      current: section === "emails",
+      title: "Marketing",
+      pages: [
+        page("/admin/announcement-bars", "Announcement bars"),
+        page("/admin/popups", "Popups"),
+        page("/admin/email-text", "Email text"),
+      ],
     },
     {
-      to: "/admin/email-text",
-      name: "Email text",
-      current: section === "email-text",
+      title: "Event management",
+      pages: [
+        {
+          ...page("/admin/experiences", "Experiences"),
+          current: !section || section === "experiences",
+        },
+        page("/admin/orders", "Orders"),
+        ...(isSuper ? [page("/admin/analytics", "Analytics")] : []),
+      ],
     },
-    ...(access && access.role !== "admin"
-      ? [{ to: "/admin/access", name: "Access", current: section === "access" }]
-      : []),
   ]
 
   return (
@@ -53,16 +49,29 @@ export default function AdminLayout() {
       <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! max-md:px-4!">
         <div className="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
           <aside className="border-b border-line pb-4 md:sticky md:top-26 md:border-r md:border-b-0 md:pr-5 md:pb-0">
-            <nav aria-label="Admin navigation" className="grid grid-cols-2 gap-1 md:grid-cols-1">
-              {pages.map(({ to, name, current }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  aria-current={current ? "page" : undefined}
-                  className="rounded-lg px-3 py-2.5 text-sm text-muted hover:bg-white/5 hover:text-paper aria-[current=page]:bg-paper aria-[current=page]:font-semibold aria-[current=page]:text-neutral-950"
+            <nav aria-label="Admin navigation">
+              {groups.map((group, i) => (
+                <section
+                  key={group.title}
+                  aria-labelledby={`admin-nav-${i}`}
+                  className={i > 0 ? "mt-5 border-t border-line pt-5" : ""}
                 >
-                  {name}
-                </Link>
+                  <h2 id={`admin-nav-${i}`} className="mb-2 px-3 text-sm font-semibold text-paper">
+                    {group.title}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-1 md:grid-cols-1">
+                    {group.pages.map(({ to, name, current }) => (
+                      <Link
+                        key={to}
+                        to={to}
+                        aria-current={current ? "page" : undefined}
+                        className="rounded-lg px-3 py-2.5 text-sm text-muted hover:bg-white/5 hover:text-paper aria-[current=page]:bg-paper aria-[current=page]:font-semibold aria-[current=page]:text-neutral-950"
+                      >
+                        {name}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               ))}
             </nav>
           </aside>
