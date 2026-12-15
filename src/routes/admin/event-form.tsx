@@ -222,7 +222,7 @@ function Form({ event, titles }: { event: AdminEvent | null; titles: Doc<"titles
 
   return (
     <form
-      className="max-w-2xl space-y-8"
+      className="max-w-4xl space-y-8"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)

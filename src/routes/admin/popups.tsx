@@ -173,7 +173,7 @@ function PopupForm({ popup }: { popup: Popup | null }) {
   return (
     <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <form
-        className="max-w-2xl space-y-6"
+        className="max-w-4xl space-y-6"
         onSubmit={(event) => {
           event.preventDefault()
           void submit(savePopup)

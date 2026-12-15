@@ -101,7 +101,7 @@ function StepsForm({ initial }: { initial: Saved[] }) {
 
   return (
     <form
-      className="max-w-2xl space-y-8"
+      className="max-w-4xl space-y-8"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()

@@ -50,7 +50,7 @@ export default function AdminLayout() {
 
   return (
     <RequireAdmin signedOut={<EmailSignIn next={pathname + search + hash} admin />}>
-      <Page wide>
+      <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! max-md:px-4!">
         <div className="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
           <aside className="border-b border-line pb-4 md:sticky md:top-26 md:border-r md:border-b-0 md:pr-5 md:pb-0">
             <nav aria-label="Admin navigation" className="grid grid-cols-2 gap-1 md:grid-cols-1">

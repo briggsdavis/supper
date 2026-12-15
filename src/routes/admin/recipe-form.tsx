@@ -95,7 +95,7 @@ function Form({
 
   return (
     <form
-      className="max-w-2xl space-y-6"
+      className="max-w-4xl space-y-6"
       onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)

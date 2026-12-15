@@ -25,7 +25,7 @@ function Form({ saved }: { saved: string[] }) {
     setStatus(null)
   }
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-4xl">
       <h1 className="font-display text-4xl text-paper">Categories</h1>
       <p className="mt-3 text-neutral-400">
         Pick which categories guests can filter by on Experiences, Movies and Recipes. A category

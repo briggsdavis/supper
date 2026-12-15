@@ -30,7 +30,7 @@ function EmailTextForm({
   return (
     <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_330px]">
       <form
-        className="max-w-2xl space-y-10"
+        className="max-w-4xl space-y-10"
         onSubmit={async (event) => {
           event.preventDefault()
           setBusy(true)

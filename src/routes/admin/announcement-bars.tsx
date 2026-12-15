@@ -79,7 +79,7 @@ function AnnouncementForm({ bar }: { bar: Doc<"announcementBars"> | null }) {
 
   return (
     <form
-      className="max-w-2xl space-y-6"
+      className="max-w-4xl space-y-6"
       onSubmit={(event) => {
         event.preventDefault()
         void submit(() => save({ id: bar?._id, text, color, link, active }))
