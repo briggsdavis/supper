@@ -18,8 +18,22 @@ export async function emailOf(ctx: Pick<QueryCtx, "runQuery">, userId: Id<"users
   return await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId })
 }
 
+// Website super or regular (and the master account). Logistics is not an admin.
 export async function isAdmin(ctx: AuthCtx, userId: Id<"users">) {
+  const access = await accessForUser(ctx, userId)
+  return access !== null && access.role !== "logistics"
+}
+
+// Anyone on the team who can open the dashboard, logistics included.
+export async function isStaff(ctx: AuthCtx, userId: Id<"users">) {
   return (await accessForUser(ctx, userId)) !== null
+}
+
+// For what logistics can do: experiences, guest lists, check-in and orders.
+export async function requireStaff(ctx: AuthCtx) {
+  const userId = await requireUser(ctx)
+  if (!(await isStaff(ctx, userId))) throw new ConvexError("Team only.")
+  return userId
 }
 
 export async function requireUser(ctx: AuthCtx) {
@@ -63,7 +77,8 @@ export async function uniqueSlug(
 export async function requireSuper(ctx: AuthCtx) {
   const userId = await requireUser(ctx)
   const access = await accessForUser(ctx, userId)
-  if (!access || access.role === "admin") throw new ConvexError("Super admins only.")
+  if (access?.role !== "master" && access?.role !== "super")
+    throw new ConvexError("Super admins only.")
   return userId
 }
 

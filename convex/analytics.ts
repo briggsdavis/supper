@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { dayOf, emailOf, requireAdmin, requireSuper } from "./lib"
+import { dayOf, emailOf, requireStaff, requireSuper } from "./lib"
 
 type Metric = Doc<"analyticsDaily">["metric"]
 
@@ -273,7 +273,7 @@ export const event = query({
 export const orders = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     const orders = await ctx.db.query("orders").order("desc").take(2000)
     const names = await eventNames(ctx, new Set(orders.map((o) => o.eventId)))
     return await Promise.all(

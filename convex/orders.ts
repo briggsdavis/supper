@@ -3,9 +3,10 @@ import { ConvexError, v, type Infer } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server"
+import { ticketEmailRecipients } from "./access"
 import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
-import { confirmationHtml } from "./emailTemplate"
+import { confirmationHtml, ticketOrderHtml } from "./emailTemplate"
 import { emailOf, requireUser } from "./lib"
 import {
   isComingSoon,
@@ -258,6 +259,7 @@ export const markPaid = internalMutation({
       ...(args.amountCents !== undefined && { amountCents: args.amountCents }),
     })
     await confirmationEmail(ctx, order._id)
+    await ctx.scheduler.runAfter(0, internal.orders.notifyTeam, { orderId: order._id })
     return null
   },
 })
@@ -341,5 +343,53 @@ export const heldFor = query({
       .withIndex("by_userId_and_eventId", (q) => q.eq("userId", userId).eq("eventId", args.eventId))
       .take(50)
     return orders.filter((o) => o.status === "paid").reduce((n, o) => n + o.quantity, 0)
+  },
+})
+
+// The team members with ticket emails on hear about every paid order.
+export const notifyTeam = internalMutation({
+  args: { orderId: v.id("orders") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const order = await ctx.db.get("orders", args.orderId)
+    if (order === null || order.status !== "paid") return null
+    const event = await ctx.db.get("events", order.eventId)
+    const title = event && (await ctx.db.get("titles", event.titleId))
+    const recipients = await ticketEmailRecipients(ctx)
+    if (!event || recipients.length === 0) return null
+    const user = await ctx.db.get("users", order.userId)
+    const buyer = user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.name : ""
+    const email = await emailOf(ctx, order.userId)
+    const name = title?.name ?? "Experience"
+    const when = event.comingSoon
+      ? "Date coming soon"
+      : new Date(event.startsAt).toLocaleString("en-US", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: "America/New_York",
+        })
+    const tickets = order.items?.length ? linesSummary(order.items) : `${order.quantity} seats`
+    const paid = `$${(order.amountCents / 100).toFixed(2)}`
+    const guestsUrl = `${SITE_URL}/admin/experiences/${event._id}/guests`
+    const rows: [string, string][] = [
+      ["Experience", name],
+      ["When", when],
+      ["Buyer", [buyer, email].filter(Boolean).join(" · ") || "Unknown"],
+      ["Tickets", tickets],
+      ["Guests", (order.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`).join(", ") || "—"],
+      ["Paid", paid],
+      ["Allergies", order.allergies || "—"],
+      ["Dietary requests", order.dietary || "—"],
+      ["Seating requests", order.seating || "—"],
+      ["Seats left", `${Math.max(0, event.capacity - event.sold)} of ${event.capacity}`],
+    ]
+    const subject = `New order: ${name}, ${tickets}`
+    const text = [...rows.map(([k, val]) => `${k}: ${val}`), "", `Guest list: ${guestsUrl}`].join(
+      "\n",
+    )
+    const html = ticketOrderHtml({ title: subject, rows, guestsUrl, siteUrl: SITE_URL })
+    for (const to of recipients)
+      await sendEmail(ctx, to, subject, text, `team-order-${order._id}-${to}`, html)
+    return null
   },
 })

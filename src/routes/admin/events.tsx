@@ -6,12 +6,16 @@ import { priceLabel, shortDate, time } from "../../lib.ts"
 
 export default function AdminEvents() {
   const events = useQuery(api.events.all)
+  const access = useQuery(api.access.me)
+  const isLogistics = access?.role === "logistics"
   const navigate = useNavigate()
   return (
     <div>
       <div className="flex items-center justify-between">
         <h1 className="font-display text-4xl text-paper">Experiences</h1>
-        <ButtonLink to="/admin/experiences/new">New experience</ButtonLink>
+        {access && !isLogistics && (
+          <ButtonLink to="/admin/experiences/new">New experience</ButtonLink>
+        )}
       </div>
       <div className="mt-8">
         {events === undefined ? (
@@ -34,7 +38,9 @@ export default function AdminEvents() {
               {events.map((e) => (
                 <tr
                   key={e._id}
-                  onClick={() => navigate(`/admin/experiences/${e._id}`)}
+                  onClick={() =>
+                    navigate(`/admin/experiences/${e._id}${isLogistics ? "/guests" : ""}`)
+                  }
                   className="cursor-pointer hover:bg-white/5"
                 >
                   <td className="py-3 text-neutral-300">

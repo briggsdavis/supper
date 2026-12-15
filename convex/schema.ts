@@ -60,9 +60,13 @@ export const vPopupFields = {
 }
 
 export default defineSchema({
+  // The team. "admin" is a website regular; logistics only sees experiences and orders.
   adminAccess: defineTable({
     email: v.string(),
-    role: v.union(v.literal("super"), v.literal("admin")),
+    name: v.optional(v.string()),
+    role: v.union(v.literal("super"), v.literal("admin"), v.literal("logistics")),
+    // Gets an email for every paid ticket order. Always on for logistics.
+    ticketEmails: v.optional(v.boolean()),
     addedBy: v.string(),
   })
     .index("by_email", ["email"])

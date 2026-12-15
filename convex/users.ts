@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server"
 import { ConvexError, v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { internalMutation, mutation, query } from "./_generated/server"
-import { emailOf, isAdmin, requireUser } from "./lib"
+import { emailOf, isStaff, requireUser } from "./lib"
 
 export const createUser = internalMutation({
   args: {
@@ -32,7 +32,8 @@ export const me = query({
       likedTitles: user.likedTitles ?? null,
       hasFullName: hasFullName(user),
       email: await emailOf(ctx, userId),
-      isAdmin: await isAdmin(ctx, userId),
+      // Can open the dashboard (logistics included).
+      isAdmin: await isStaff(ctx, userId),
     }
   },
 })

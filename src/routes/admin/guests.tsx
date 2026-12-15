@@ -86,7 +86,8 @@ export default function AdminGuests() {
   const guests = useGuests(id)
   const waitlist = useQuery(api.waitlist.list, { eventId: id })
   const access = useQuery(api.access.me)
-  const isSuper = !!access && access.role !== "admin"
+  const isSuper = access?.role === "master" || access?.role === "super"
+  const isLogistics = access?.role === "logistics"
   const view = (params.get("view") ?? "front") as View
   if (event === undefined || guests === undefined) return <Loading />
   if (event === null) return <Empty>Experience not found.</Empty>
@@ -104,8 +105,11 @@ export default function AdminGuests() {
 
   return (
     <div>
-      <Link to={`/admin/experiences/${id}`} className="text-sm text-neutral-400 hover:text-paper">
-        Edit experience
+      <Link
+        to={isLogistics ? "/admin/experiences" : `/admin/experiences/${id}`}
+        className="text-sm text-neutral-400 hover:text-paper"
+      >
+        {isLogistics ? "All experiences" : "Edit experience"}
       </Link>
       <h1 className="mt-2 font-display text-4xl text-paper">Guests</h1>
       <div className="mt-3 space-y-1 text-lg text-neutral-300">
@@ -138,7 +142,11 @@ export default function AdminGuests() {
         {view === "stats" && isSuper ? (
           <EventStats eventId={id} />
         ) : view === "waitlist" ? (
-          <Waitlist eventId={id} seatsOpen={Math.max(0, event.capacity - event.sold)} />
+          <Waitlist
+            eventId={id}
+            seatsOpen={Math.max(0, event.capacity - event.sold)}
+            canManage={!isLogistics && access !== undefined}
+          />
         ) : guests.length === 0 ? (
           <Empty>No tickets sold yet.</Empty>
         ) : view === "kitchen" ? (
@@ -288,7 +296,15 @@ function Kitchen({ guests, title }: { guests: Guest[]; title: string }) {
   )
 }
 
-function Waitlist({ eventId, seatsOpen }: { eventId: Id<"events">; seatsOpen: number }) {
+function Waitlist({
+  eventId,
+  seatsOpen,
+  canManage,
+}: {
+  eventId: Id<"events">
+  seatsOpen: number
+  canManage: boolean
+}) {
   const list = useQuery(api.waitlist.list, { eventId })
   const offer = useMutation(api.waitlist.offer)
   const remove = useMutation(api.waitlist.remove)
@@ -304,30 +320,32 @@ function Waitlist({ eventId, seatsOpen }: { eventId: Id<"events">; seatsOpen: nu
           {list.length} {list.length === 1 ? "person" : "people"} waiting · {seats} seats asked for
           · {seatsOpen} open now
         </p>
-        <Button
-          className="ml-auto"
-          disabled={busy || list.length === 0}
-          onClick={async () => {
-            if (
-              !confirm(
-                `Email all ${list.length} on the waitlist that seats are open? First to book gets them.`,
+        {canManage && (
+          <Button
+            className="ml-auto"
+            disabled={busy || list.length === 0}
+            onClick={async () => {
+              if (
+                !confirm(
+                  `Email all ${list.length} on the waitlist that seats are open? First to book gets them.`,
+                )
               )
-            )
-              return
-            setBusy(true)
-            setError(null)
-            try {
-              const n = await offer({ eventId })
-              setStatus(`Sent to ${n} ${n === 1 ? "person" : "people"}.`)
-            } catch (e) {
-              setError(errorText(e))
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          Offer reopened seats
-        </Button>
+                return
+              setBusy(true)
+              setError(null)
+              try {
+                const n = await offer({ eventId })
+                setStatus(`Sent to ${n} ${n === 1 ? "person" : "people"}.`)
+              } catch (e) {
+                setError(errorText(e))
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Offer reopened seats
+          </Button>
+        )}
       </div>
       {seatsOpen === 0 && list.length > 0 && (
         <p className="mt-3 text-sm text-neutral-500">
@@ -363,12 +381,14 @@ function Waitlist({ eventId, seatsOpen }: { eventId: Id<"events">; seatsOpen: nu
                 <td className="text-neutral-400">{shortDate(w._creationTime)}</td>
                 <td className="text-neutral-400">{w.offeredAt ? shortDate(w.offeredAt) : "—"}</td>
                 <td className="text-right">
-                  <button
-                    className="text-neutral-500 hover:text-red-300"
-                    onClick={() => remove({ id: w._id })}
-                  >
-                    Remove
-                  </button>
+                  {canManage && (
+                    <button
+                      className="text-neutral-500 hover:text-red-300"
+                      onClick={() => remove({ id: w._id })}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

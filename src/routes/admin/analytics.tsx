@@ -23,7 +23,7 @@ export default function AdminAnalytics() {
   const [params, setParams] = useSearchParams()
   const days = RANGES.find((r) => String(r) === params.get("days")) ?? 30
   const access = useQuery(api.access.me)
-  const isSuper = !!access && access.role !== "admin"
+  const isSuper = access?.role === "master" || access?.role === "super"
   const data = useQuery(api.analytics.dashboard, isSuper ? { days } : "skip")
   if (access === undefined) return <Loading />
   if (!isSuper) return <Empty>Analytics are for super admins.</Empty>

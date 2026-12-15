@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react"
-import { Link, Outlet, useLocation } from "react-router"
+import { Link, Navigate, Outlet, useLocation } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import { RequireAdmin } from "../../components/auth.tsx"
 import { Page } from "../../components/ui.tsx"
@@ -9,7 +9,8 @@ export default function AdminLayout() {
   const { pathname, search, hash } = useLocation()
   const section = pathname.split("/")[2]
   const access = useQuery(api.access.me)
-  const isSuper = !!access && access.role !== "admin"
+  const isSuper = access?.role === "master" || access?.role === "super"
+  const isLogistics = access?.role === "logistics"
   const page = (to: string, name: string) => ({ to, name, current: section === to.split("/")[2] })
   const groups = [
     {
@@ -20,7 +21,7 @@ export default function AdminLayout() {
         page("/admin/categories", "Categories"),
         page("/admin/how-it-works", "How it works"),
         page("/admin/emails", "Email signups"),
-        ...(isSuper ? [page("/admin/access", "Access")] : []),
+        ...(access?.role === "master" ? [page("/admin/team", "Team Management")] : []),
       ],
     },
     {
@@ -44,13 +45,29 @@ export default function AdminLayout() {
     },
   ]
 
+  // Logistics only sees experiences (guest lists) and orders.
+  const shown = isLogistics
+    ? [
+        {
+          title: "Event management",
+          pages: groups[2].pages.filter((p) => p.to !== "/admin/analytics"),
+        },
+      ]
+    : groups
+  const blocked =
+    isLogistics &&
+    !(
+      ["experiences", "orders", undefined].includes(section) &&
+      !/^\/admin\/experiences\/(new|[^/]+)$/.test(pathname)
+    )
+
   return (
     <RequireAdmin signedOut={<EmailSignIn next={pathname + search + hash} admin />}>
       <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! max-md:px-4!">
         <div className="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
           <aside className="border-b border-line pb-4 md:sticky md:top-26 md:border-r md:border-b-0 md:pr-5 md:pb-0">
             <nav aria-label="Admin navigation">
-              {groups.map((group, i) => (
+              {shown.map((group, i) => (
                 <section
                   key={group.title}
                   aria-labelledby={`admin-nav-${i}`}
@@ -76,7 +93,7 @@ export default function AdminLayout() {
             </nav>
           </aside>
           <div className="min-w-0">
-            <Outlet />
+            {blocked ? <Navigate to="/admin/experiences" replace /> : <Outlet />}
           </div>
         </div>
       </Page>

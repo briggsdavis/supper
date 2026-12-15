@@ -144,9 +144,10 @@ export const router = createBrowserRouter([
             path: "emails",
             lazy: () => load(import("./routes/admin/emails.tsx")),
           },
+          { path: "access", element: <Navigate to="/admin/team" replace /> },
           {
-            path: "access",
-            lazy: () => load(import("./routes/admin/access.tsx")),
+            path: "team",
+            lazy: () => load(import("./routes/admin/team.tsx")),
           },
           {
             path: "how-it-works",

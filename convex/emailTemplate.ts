@@ -215,3 +215,32 @@ export function waitlistHtml(o: {
   ${button(o.ticketsUrl, "Book seats")}`,
   })
 }
+
+// Sent to the team for each paid order.
+export function ticketOrderHtml(o: {
+  title: string
+  rows: [string, string][]
+  guestsUrl: string
+  siteUrl: string
+}) {
+  const cell = "border-top:1px solid rgba(244,239,230,0.15);"
+  return shell({
+    title: o.title,
+    preheader: o.title,
+    siteUrl: o.siteUrl,
+    signoff: "Scenes & Supper team",
+    body: `
+  <tr><td style="padding:8px 32px 0;font-size:28px;font-weight:900;line-height:1.15;">${escape(o.title)}</td></tr>
+  <tr><td style="padding:20px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.5;color:#f4efe6;">
+      ${o.rows
+        .map(
+          ([k, val]) =>
+            `<tr><td valign="top" style="${LABEL}padding:8px 16px 8px 0;width:140px;${cell}">${escape(k)}</td><td valign="top" style="padding:8px 0;${cell}">${escape(val)}</td></tr>`,
+        )
+        .join("")}
+    </table>
+  </td></tr>
+  ${button(o.guestsUrl, "Open the guest list")}`,
+  })
+}

@@ -1,7 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server"
 import { ConvexError, v } from "convex/values"
 import { components } from "./_generated/api"
-import type { Doc, Id } from "./_generated/dataModel"
+import type { Id } from "./_generated/dataModel"
 import {
   env,
   internalMutation,
@@ -13,13 +13,11 @@ import {
 
 export const MASTER_EMAIL = "info@socialsatisfaction.agency"
 
-export type AccessRole = "master" | "super" | "admin"
-
-type Access = { email: string; role: AccessRole }
+export type AccessRole = "master" | "super" | "admin" | "logistics"
 
 type AccessCtx = Pick<QueryCtx, "auth" | "db" | "runQuery">
 
-const roleValidator = v.union(v.literal("super"), v.literal("admin"))
+const roleValidator = v.union(v.literal("super"), v.literal("admin"), v.literal("logistics"))
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase()
@@ -55,15 +53,15 @@ export async function getAccess(ctx: AccessCtx) {
   return await accessForUser(ctx, userId)
 }
 
+// Only the master account manages the team.
 async function requireManager(ctx: AccessCtx) {
   const access = await getAccess(ctx)
-  if (!access || access.role === "admin") throw new ConvexError("Not authorized")
+  if (access?.role !== "master") throw new ConvexError("Only the master account manages the team.")
   return access
 }
 
-function canRemove(access: Access, row: Doc<"adminAccess">) {
-  if (access.role === "master") return true
-  return access.role === "super" && row.addedBy === access.email && row.role === "admin"
+function cleanName(name: string) {
+  return name.trim().replace(/\s+/g, " ").slice(0, 80) || undefined
 }
 
 async function signOutEmail(ctx: MutationCtx, email: string) {
@@ -90,53 +88,87 @@ export const list = query({
   args: {},
   handler: async (ctx) => {
     const access = await getAccess(ctx)
-    if (!access || access.role === "admin") return []
-    const rows =
-      access.role === "master"
-        ? await ctx.db.query("adminAccess").take(500)
-        : await ctx.db
-            .query("adminAccess")
-            .withIndex("by_addedBy", (q) => q.eq("addedBy", access.email))
-            .take(500)
-    return rows.map((row) => ({
-      _id: row._id,
-      email: row.email,
-      role: row.role,
-      addedBy: row.addedBy,
-      canRemove: canRemove(access, row),
-    }))
+    if (access?.role !== "master") return []
+    const rows = await ctx.db.query("adminAccess").take(500)
+    return rows
+      .map((row) => ({
+        _id: row._id,
+        email: row.email,
+        name: row.name ?? "",
+        role: row.role,
+        ticketEmails: row.role === "logistics" || row.ticketEmails === true,
+      }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email))
   },
 })
 
 export const add = mutation({
-  args: { email: v.string(), role: roleValidator },
+  args: { name: v.string(), email: v.string(), role: roleValidator, ticketEmails: v.boolean() },
+  returns: v.null(),
   handler: async (ctx, args) => {
     const access = await requireManager(ctx)
     const email = normalizeEmail(args.email)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ConvexError("Enter a valid email")
-    if (email === MASTER_EMAIL) throw new ConvexError("That email is the master admin")
+    if (email === MASTER_EMAIL) throw new ConvexError("That email is the master account")
+    const name = cleanName(args.name)
+    if (!name) throw new ConvexError("Enter a name")
     const existing = await ctx.db
       .query("adminAccess")
       .withIndex("by_email", (q) => q.eq("email", email))
       .unique()
-    if (existing) throw new ConvexError("That email already has access")
-    await ctx.db.insert("adminAccess", { email, role: args.role, addedBy: access.email })
+    if (existing) throw new ConvexError("That email is already on the team")
+    await ctx.db.insert("adminAccess", {
+      email,
+      name,
+      role: args.role,
+      ticketEmails: args.role === "logistics" || args.ticketEmails,
+      addedBy: access.email,
+    })
+    return null
+  },
+})
+
+export const update = mutation({
+  args: {
+    id: v.id("adminAccess"),
+    name: v.string(),
+    role: roleValidator,
+    ticketEmails: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireManager(ctx)
+    const row = await ctx.db.get("adminAccess", args.id)
+    if (!row) throw new ConvexError("Not found")
+    const name = cleanName(args.name)
+    if (!name) throw new ConvexError("Enter a name")
+    await ctx.db.patch("adminAccess", row._id, {
+      name,
+      role: args.role,
+      ticketEmails: args.role === "logistics" || args.ticketEmails,
+    })
     return null
   },
 })
 
 export const remove = mutation({
   args: { id: v.id("adminAccess") },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const access = await requireManager(ctx)
+    await requireManager(ctx)
     const row = await ctx.db.get("adminAccess", args.id)
     if (!row) return null
-    if (!canRemove(access, row)) throw new ConvexError("You can't remove this admin")
     await ctx.db.delete("adminAccess", row._id)
     await signOutEmail(ctx, row.email)
     return null
   },
 })
+
+// Everyone who gets an email for each paid ticket order.
+export async function ticketEmailRecipients(ctx: Pick<QueryCtx, "db">) {
+  const rows = await ctx.db.query("adminAccess").take(500)
+  return rows.filter((r) => r.role === "logistics" || r.ticketEmails).map((r) => r.email)
+}
 
 export const importExisting = internalMutation({
   args: {},

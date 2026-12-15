@@ -4,7 +4,7 @@ import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { cleanCategories } from "./categories"
-import { cleanText, emailOf, isAdmin, requireAdmin, uniqueSlug } from "./lib"
+import { cleanText, emailOf, isAdmin, requireAdmin, requireStaff, uniqueSlug } from "./lib"
 import { vCourse, vTicketType } from "./schema"
 import { CHILD_TICKET_ID, COMING_SOON_AT } from "./tickets"
 import { withPoster } from "./titles"
@@ -70,7 +70,7 @@ export const get = query({
 export const all = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     const events = await ctx.db.query("events").withIndex("by_startsAt").order("desc").take(100)
     return await Promise.all(
       events.map(async (e) => ({ ...e, title: await ctx.db.get("titles", e.titleId) })),
@@ -81,7 +81,7 @@ export const all = query({
 export const byId = query({
   args: { id: v.id("events") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     const event = await ctx.db.get("events", args.id)
     if (event === null) return null
     return {
@@ -226,7 +226,7 @@ export const remove = mutation({
 export const guests = query({
   args: { id: v.id("events") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     const orders = await ctx.db
       .query("orders")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.id))
@@ -251,7 +251,7 @@ export const checkIn = mutation({
   args: { orderId: v.id("orders"), checkedIn: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     await ctx.db.patch("orders", args.orderId, { checkedIn: args.checkedIn })
     return null
   },

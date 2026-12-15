@@ -4,7 +4,7 @@ import { internalMutation, mutation, query } from "./_generated/server"
 import { normalizeEmail } from "./access"
 import { sendEmail, SITE_URL } from "./email"
 import { waitlistHtml } from "./emailTemplate"
-import { requireAdmin } from "./lib"
+import { requireAdmin, requireStaff } from "./lib"
 import { MAX_PER_PERSON, seatsLeft } from "./tickets"
 import { withPoster } from "./titles"
 
@@ -33,7 +33,7 @@ export const join = mutation({
 export const list = query({
   args: { eventId: v.id("events") },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx)
+    await requireStaff(ctx)
     return await ctx.db
       .query("waitlist")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
