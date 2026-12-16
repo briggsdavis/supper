@@ -142,7 +142,7 @@ export default function AdminLayout() {
                         aria-controls={`admin-nav-menu-${i}`}
                         disabled={inEmails}
                         onClick={() => setEmailsOpen(!emailsOpen)}
-                        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 disabled:cursor-default disabled:text-paper disabled:hover:bg-transparent disabled:active:scale-100 motion-reduce:active:scale-100"
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm tracking-normal text-muted normal-case transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 disabled:cursor-default disabled:text-paper disabled:hover:bg-transparent disabled:active:scale-100 motion-reduce:active:scale-100"
                       >
                         {group.menu.name}
                         <CaretDown
@@ -152,14 +152,18 @@ export default function AdminLayout() {
                           className={`transition-transform duration-200 ${emailsShown ? "rotate-180" : ""}`}
                         />
                       </button>
-                      {emailsShown && (
-                        <div
-                          id={`admin-nav-menu-${i}`}
-                          className="mt-1 ml-3 grid grid-cols-1 gap-1 border-l border-line pl-2"
-                        >
-                          {group.menu.pages.map(navLink)}
+                      {/* Always rendered so it can slide open and shut; inert while shut. */}
+                      <div
+                        id={`admin-nav-menu-${i}`}
+                        inert={!emailsShown}
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${emailsShown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+                      >
+                        <div className="overflow-hidden">
+                          <div className="mt-1 ml-3 grid grid-cols-1 gap-1 border-l border-line pl-2">
+                            {group.menu.pages.map(navLink)}
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   )}
                 </section>
