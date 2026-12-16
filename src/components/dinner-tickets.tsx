@@ -53,6 +53,7 @@ const steps = ["Tickets", "Guests", "Requests", "Review"]
 type Guest = { firstName: string; lastName: string }
 const blank: Guest = { firstName: "", lastName: "" }
 const filled = (g: Guest) => !!g.firstName.trim() && !!g.lastName.trim()
+const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
 function Fact({ label, icon: Icon, children }: { label: string; icon: Icon; children: ReactNode }) {
@@ -99,6 +100,10 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
   const [name, setNameDraft] = useState<{ firstName: string; lastName: string } | null>(null)
   const draft = name ?? { firstName: me?.firstName ?? "", lastName: me?.lastName ?? "" }
   const [guests, setGuests] = useState<Guest[]>([])
+  // Guest checkout: buying without an account. The tickets go to this email.
+  const [asGuest, setAsGuest] = useState(false)
+  const [buyer, setBuyer] = useState({ firstName: "", lastName: "", email: "" })
+  const guestMode = !loading && !isAuthenticated && asGuest
   const [requests, setRequests] = useState({ allergies: "", dietary: "", seating: "" })
   const [learnMore, setLearnMore] = useState<string | null>(null)
   const held = useQuery(api.orders.heldFor, isAuthenticated ? { eventId: dinner._id } : "skip") ?? 0
@@ -130,8 +135,10 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const canContinue = qty >= MIN_SEATS && qty <= limit
   const others = Array.from({ length: qty - 1 }, (_, i) => guests[i] ?? blank)
-  const needsName = !me?.hasFullName
-  const guestsReady = (!needsName || filled(draft)) && others.every(filled)
+  const needsName = isAuthenticated && !me?.hasFullName
+  const guestsReady =
+    (guestMode ? filled(buyer) && validEmail(buyer.email) : !needsName || filled(draft)) &&
+    others.every(filled)
   const setGuest = (i: number, g: Guest) => {
     const next = [...others]
     next[i] = g
@@ -302,11 +309,27 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                 <p role="status" className="text-muted">
                   Checking your account…
                 </p>
-              ) : isAuthenticated ? (
+              ) : isAuthenticated || asGuest ? (
                 <ol className="space-y-5">
                   <li>
-                    <p className="font-medium">Ticket 1</p>
-                    {needsName ? (
+                    <p className="font-medium">Ticket 1{guestMode && ", that's you"}</p>
+                    {guestMode ? (
+                      <>
+                        <GuestFields guest={buyer} onChange={(g) => setBuyer({ ...buyer, ...g })} />
+                        <div className="mt-4">
+                          <Field label="Email" hint="We send your tickets here">
+                            <Input
+                              type="email"
+                              autoComplete="email"
+                              value={buyer.email}
+                              onChange={(e) => setBuyer({ ...buyer, email: e.target.value })}
+                              maxLength={200}
+                              required
+                            />
+                          </Field>
+                        </div>
+                      </>
+                    ) : needsName ? (
                       <GuestFields guest={draft} onChange={setNameDraft} />
                     ) : (
                       <p className="mt-1 text-muted">
@@ -322,7 +345,18 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                   ))}
                 </ol>
               ) : (
-                <p className="text-muted">Sign in to continue.</p>
+                <div className="space-y-4">
+                  <p className="text-muted">
+                    Sign in, or check out as a guest. Guests don't need an account: your tickets
+                    come by email, with a link to see them any time.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <ButtonLink to={signInPath}>Sign in</ButtonLink>
+                    <Button type="button" variant="ghost" onClick={() => setAsGuest(true)}>
+                      Continue as guest
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -368,19 +402,28 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                   </dd>
                 </div>
               ))}
-              {[{ firstName: me?.firstName ?? "", lastName: me?.lastName ?? "" }, ...others].map(
-                (g, i) => (
-                  <div
-                    key={i}
-                    className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3"
-                  >
-                    <dt>Ticket {i + 1}</dt>
-                    <dd className="text-muted">
-                      {g.firstName} {g.lastName}
-                    </dd>
-                  </div>
-                ),
+              {guestMode && (
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3">
+                  <dt>Tickets go to</dt>
+                  <dd className="text-muted">{buyer.email.trim()}</dd>
+                </div>
               )}
+              {[
+                guestMode
+                  ? buyer
+                  : { firstName: me?.firstName ?? "", lastName: me?.lastName ?? "" },
+                ...others,
+              ].map((g, i) => (
+                <div
+                  key={i}
+                  className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3"
+                >
+                  <dt>Ticket {i + 1}</dt>
+                  <dd className="text-muted">
+                    {g.firstName} {g.lastName}
+                  </dd>
+                </div>
+              ))}
               {(
                 [
                   ["Allergies", requests.allergies],
@@ -422,9 +465,8 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                 Back
               </Button>
             )}
-            {step > 0 && canContinue && !loading && !isAuthenticated ? (
-              <ButtonLink to={signInPath}>Sign in</ButtonLink>
-            ) : step < 3 ? (
+            {step > 0 && canContinue && !loading && !isAuthenticated && !asGuest ? null : step <
+              3 ? (
               <Button
                 type="button"
                 className="min-h-12 min-w-28 sm:min-w-40"
@@ -452,7 +494,12 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
             ) : (
               <Button
                 type="button"
-                disabled={busy || !canContinue || loading || !isAuthenticated || !me?.hasFullName}
+                disabled={
+                  busy ||
+                  !canContinue ||
+                  loading ||
+                  (isAuthenticated ? !me?.hasFullName : !guestMode || !guestsReady)
+                }
                 onClick={async () => {
                   setBusy(true)
                   setError(null)
@@ -464,6 +511,13 @@ export default function DinnerTickets({ dinner }: { dinner: Dinner }) {
                       dietary: requests.dietary.trim() || null,
                       allergies: requests.allergies,
                       seating: requests.seating,
+                      buyer: isAuthenticated
+                        ? undefined
+                        : {
+                            firstName: buyer.firstName.trim(),
+                            lastName: buyer.lastName.trim(),
+                            email: buyer.email.trim(),
+                          },
                     })
                   } catch (e) {
                     setError(errorText(e))

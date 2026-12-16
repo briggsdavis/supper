@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import { linesSummary } from "../../../convex/tickets.ts"
-import { Alert, Button, Empty, Input, Loading } from "../../components/ui.tsx"
+import { Alert, Button, Empty, Input, Loading, Select } from "../../components/ui.tsx"
 import { errorText, longDate, shortDate } from "../../lib.ts"
 import EventStats from "./event-stats.tsx"
 
@@ -307,6 +307,9 @@ function Waitlist({
 }) {
   const list = useQuery(api.waitlist.list, { eventId })
   const offer = useMutation(api.waitlist.offer)
+  const announce = useMutation(api.waitlist.announceEncore)
+  const encores = useQuery(api.waitlist.encoreOptions, canManage ? { eventId } : "skip")
+  const [encoreId, setEncoreId] = useState("")
   const remove = useMutation(api.waitlist.remove)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -347,6 +350,63 @@ function Waitlist({
           </Button>
         )}
       </div>
+      {canManage && (
+        <div className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
+          <label className="min-w-60 flex-1 text-sm">
+            <span className="mb-1.5 block text-neutral-300">Announce an encore</span>
+            <Select value={encoreId} onChange={(e) => setEncoreId(e.target.value)}>
+              <option value="">
+                {encores?.length === 0
+                  ? "No other published experience for this movie yet"
+                  : "Pick the encore experience"}
+              </option>
+              {encores?.map((e) => (
+                <option key={e._id} value={e._id}>
+                  {e.comingSoon ? "Date coming soon" : longDate(e.startsAt)} · {e.seatsLeft} seats
+                  left
+                </option>
+              ))}
+            </Select>
+          </label>
+          <Button
+            variant="ghost"
+            disabled={busy || list.length === 0 || !encoreId}
+            onClick={async () => {
+              if (!confirm(`Email all ${list.length} on the waitlist about the encore?`)) return
+              setBusy(true)
+              setError(null)
+              try {
+                const n = await announce({ eventId, encoreId: encoreId as Id<"events"> })
+                setStatus(`Encore sent to ${n} ${n === 1 ? "person" : "people"}.`)
+                setEncoreId("")
+              } catch (e) {
+                setError(errorText(e))
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Announce encore
+          </Button>
+          <p className="basis-full text-sm text-neutral-500">
+            Edit the wording of the{" "}
+            <Link
+              to="/admin/email-templates/reopened"
+              className="text-neutral-300 underline underline-offset-4"
+            >
+              reopened seats
+            </Link>{" "}
+            and{" "}
+            <Link
+              to="/admin/email-templates/encore"
+              className="text-neutral-300 underline underline-offset-4"
+            >
+              encore
+            </Link>{" "}
+            emails.
+          </p>
+        </div>
+      )}
       {seatsOpen === 0 && list.length > 0 && (
         <p className="mt-3 text-sm text-neutral-500">
           No seats are open. Raise maximum tickets on the experience first.
@@ -370,6 +430,7 @@ function Waitlist({
               <th className="font-normal">Party</th>
               <th className="font-normal">Joined</th>
               <th className="font-normal">Last offered</th>
+              <th className="font-normal">Encore sent</th>
               <th />
             </tr>
           </thead>
@@ -380,6 +441,7 @@ function Waitlist({
                 <td>{w.partySize}</td>
                 <td className="text-neutral-400">{shortDate(w._creationTime)}</td>
                 <td className="text-neutral-400">{w.offeredAt ? shortDate(w.offeredAt) : "—"}</td>
+                <td className="text-neutral-400">{w.encoreAt ? shortDate(w.encoreAt) : "—"}</td>
                 <td className="text-right">
                   {canManage && (
                     <button

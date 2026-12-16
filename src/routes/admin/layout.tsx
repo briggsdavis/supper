@@ -1,7 +1,9 @@
+import { CaretDown } from "@phosphor-icons/react"
 import { useQuery } from "convex/react"
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { Link, Navigate, Outlet, useLocation, useNavigation } from "react-router"
 import { api } from "../../../convex/_generated/api"
+import { EMAIL_FIELDS } from "../../../convex/emailFields.ts"
 import { RequireAdmin } from "../../components/auth.tsx"
 import { Page } from "../../components/ui.tsx"
 import { EmailSignIn } from "../sign-in.tsx"
@@ -11,7 +13,8 @@ export default function AdminLayout() {
   const section = pathname.split("/")[2]
   // The page being opened, so the highlight moves on click, before the page has loaded.
   const pending = useNavigation().location?.pathname
-  const target = (pending?.startsWith("/admin") ? pending : pathname).split("/")[2]
+  const targetPath = pending?.startsWith("/admin") ? pending : pathname
+  const target = targetPath.split("/")[2]
   const access = useQuery(api.access.me)
   const isSuper = access?.role === "master" || access?.role === "super"
   const isLogistics = access?.role === "logistics"
@@ -38,8 +41,20 @@ export default function AdminLayout() {
       pages: [
         page("/admin/announcement-bars", "Announcement bars"),
         page("/admin/popups", "Popups"),
-        page("/admin/email-text", "Email text"),
       ],
+      // The Emails dropdown: campaigns, then one page per email.
+      menu: {
+        name: "Emails",
+        pages: [
+          { to: "/admin/email-campaigns", name: "Email campaigns" },
+          ...EMAIL_FIELDS.map((e) => ({ to: `/admin/email-templates/${e.id}`, name: e.email })),
+        ].map(({ to, name }) => ({
+          to,
+          name,
+          current: pathname === to,
+          highlighted: targetPath === to,
+        })),
+      },
     },
     {
       title: "Event management",
@@ -71,8 +86,30 @@ export default function AdminLayout() {
       !/^\/admin\/experiences\/(new|[^/]+)$/.test(pathname)
     )
 
+  const inEmails = target === "email-campaigns" || target === "email-templates"
+  const [emailsOpen, setEmailsOpen] = useState(inEmails)
+  const emailsShown = emailsOpen || inEmails
+
   const nav = useRef<HTMLElement>(null)
-  const indicator = useHighlight(nav, target)
+  const indicator = useHighlight(nav, targetPath, emailsShown)
+  const linkClass =
+    "relative rounded-lg px-3 py-2.5 text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent data-highlighted:active:bg-transparent motion-reduce:active:scale-100"
+  const navLink = ({
+    to,
+    name,
+    current,
+    highlighted,
+  }: (typeof groups)[number]["pages"][number]) => (
+    <Link
+      key={to}
+      to={to}
+      aria-current={current ? "page" : undefined}
+      data-highlighted={highlighted || undefined}
+      className={linkClass}
+    >
+      {name}
+    </Link>
+  )
 
   return (
     <RequireAdmin signedOut={<EmailSignIn next={pathname + search + hash} admin />}>
@@ -95,18 +132,36 @@ export default function AdminLayout() {
                     {group.title}
                   </h2>
                   <div className="grid grid-cols-2 gap-1 md:grid-cols-1">
-                    {group.pages.map(({ to, name, current, highlighted }) => (
-                      <Link
-                        key={to}
-                        to={to}
-                        aria-current={current ? "page" : undefined}
-                        data-highlighted={highlighted || undefined}
-                        className="relative rounded-lg px-3 py-2.5 text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent data-highlighted:active:bg-transparent motion-reduce:active:scale-100"
-                      >
-                        {name}
-                      </Link>
-                    ))}
+                    {group.pages.map(navLink)}
                   </div>
+                  {"menu" in group && group.menu && (
+                    <div className="mt-1">
+                      <button
+                        type="button"
+                        aria-expanded={emailsShown}
+                        aria-controls={`admin-nav-menu-${i}`}
+                        disabled={inEmails}
+                        onClick={() => setEmailsOpen(!emailsOpen)}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 disabled:cursor-default disabled:text-paper disabled:hover:bg-transparent disabled:active:scale-100 motion-reduce:active:scale-100"
+                      >
+                        {group.menu.name}
+                        <CaretDown
+                          size={14}
+                          weight="bold"
+                          aria-hidden="true"
+                          className={`transition-transform duration-200 ${emailsShown ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                      {emailsShown && (
+                        <div
+                          id={`admin-nav-menu-${i}`}
+                          className="mt-1 ml-3 grid grid-cols-1 gap-1 border-l border-line pl-2"
+                        >
+                          {group.menu.pages.map(navLink)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </section>
               ))}
             </nav>
@@ -122,7 +177,11 @@ export default function AdminLayout() {
 
 // Places one highlight behind the chosen link. When the choice changes it slides there
 // (styles in index.css); the first placement and resizes jump without animating.
-function useHighlight(nav: RefObject<HTMLElement | null>, target: string | undefined) {
+function useHighlight(
+  nav: RefObject<HTMLElement | null>,
+  target: string | undefined,
+  layout: unknown,
+) {
   const [style, setStyle] = useState<CSSProperties>({ opacity: 0 })
   const placed = useRef(false)
   useLayoutEffect(() => {
@@ -146,6 +205,6 @@ function useHighlight(nav: RefObject<HTMLElement | null>, target: string | undef
     const ro = new ResizeObserver(() => place(false))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [nav, target])
+  }, [nav, target, layout])
   return style
 }

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { useState } from "react"
 import { api } from "../../../convex/_generated/api"
+import { MASTER_EMAILS } from "../../../convex/masters.ts"
 import { Alert, Button, Empty, Field, Input, Loading, Select } from "../../components/ui.tsx"
 import { errorText } from "../../lib.ts"
 
@@ -37,17 +38,21 @@ export default function Team() {
       </div>
       <MemberForm />
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-paper">Team ({rows.length + 1})</h2>
+        <h2 className="mb-3 text-lg font-semibold text-paper">
+          Team ({rows.length + MASTER_EMAILS.length})
+        </h2>
         <ul className="divide-y divide-line border-y border-line">
-          <li className="flex flex-wrap items-center gap-4 py-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-paper">Master account</p>
-              <p className="truncate text-sm text-muted">{me.email}</p>
-            </div>
-            <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-neutral-950">
-              Master
-            </span>
-          </li>
+          {MASTER_EMAILS.map((email) => (
+            <li key={email} className="flex flex-wrap items-center gap-4 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-paper">Master account{email === me.email ? " (you)" : ""}</p>
+                <p className="truncate text-sm text-muted">{email}</p>
+              </div>
+              <span className="rounded-full bg-paper px-3 py-1 text-xs font-semibold text-neutral-950">
+                Master
+              </span>
+            </li>
+          ))}
           {rows.map((row) => (
             <MemberRow key={row._id} member={row} />
           ))}

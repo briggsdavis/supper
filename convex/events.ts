@@ -4,7 +4,8 @@ import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { cleanCategories } from "./categories"
-import { cleanText, emailOf, isAdmin, requireAdmin, requireStaff, uniqueSlug } from "./lib"
+import { cleanText, isAdmin, requireAdmin, requireStaff, uniqueSlug } from "./lib"
+import { buyerOf } from "./orders"
 import { vCourse, vTicketType } from "./schema"
 import { CHILD_TICKET_ID, COMING_SOON_AT } from "./tickets"
 import { withPoster } from "./titles"
@@ -235,13 +236,9 @@ export const guests = query({
       orders
         .filter((o) => o.status === "paid")
         .map(async (o) => {
-          const user = await ctx.db.get("users", o.userId)
-          const name = user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() : ""
-          return {
-            ...o,
-            name: name || user?.name || "",
-            email: await emailOf(ctx, o.userId),
-          }
+          const buyer = await buyerOf(ctx, o)
+          const { token: _token, ...order } = o
+          return { ...order, name: buyer.name, email: buyer.email }
         }),
     )
   },

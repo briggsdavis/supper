@@ -3,7 +3,8 @@ import { internal } from "./_generated/api"
 import { internalMutation, mutation, query } from "./_generated/server"
 import { normalizeEmail } from "./access"
 import { sendEmail, SITE_URL } from "./email"
-import { waitlistHtml } from "./emailTemplate"
+import { emailCopy } from "./emailCopy"
+import { encoreHtml, waitlistHtml } from "./emailTemplate"
 import { requireAdmin, requireStaff } from "./lib"
 import { MAX_PER_PERSON, seatsLeft } from "./tickets"
 import { withPoster } from "./titles"
@@ -92,17 +93,20 @@ export const sendOffer = internalMutation({
           timeZone: "America/New_York",
         })
     const ticketsUrl = `${SITE_URL}/experiences/${event.slug}`
+    const copy = await emailCopy(ctx, name)
     await sendEmail(
       ctx,
       entry.email,
-      `Seats opened up: ${name}`,
+      copy.reopenedSubject,
       [
-        `Seats just opened up for ${name}. They go to whoever books first.`,
+        copy.reopenedIntro,
         "",
         `When: ${when}`,
         `Party: ${entry.partySize}`,
         "",
-        `Book: ${ticketsUrl}`,
+        `${copy.reopenedButton}: ${ticketsUrl}`,
+        "",
+        copy.reopenedSignoff,
       ].join("\n"),
       `waitlist-${entry._id}-${args.sentAt}`,
       waitlistHtml({
@@ -111,6 +115,108 @@ export const sendOffer = internalMutation({
         when,
         partySize: entry.partySize,
         ticketsUrl,
+        copy,
+        siteUrl: SITE_URL,
+      }),
+    )
+    return null
+  },
+})
+
+// Experiences an encore can point to: published, still ahead, for the same movie or show.
+export const encoreOptions = query({
+  args: { eventId: v.id("events") },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx)
+    const event = await ctx.db.get("events", args.eventId)
+    if (event === null) return []
+    const now = Date.now()
+    const same = await ctx.db
+      .query("events")
+      .withIndex("by_titleId", (q) => q.eq("titleId", event.titleId))
+      .take(100)
+    return same
+      .filter((e) => e._id !== event._id && e.published && e.startsAt > now)
+      .sort((a, b) => a.startsAt - b.startsAt)
+      .map((e) => ({
+        _id: e._id,
+        startsAt: e.startsAt,
+        comingSoon: e.comingSoon ?? false,
+        seatsLeft: seatsLeft(e),
+      }))
+  },
+})
+
+// "Announce encore": emails everyone on this experience's waitlist about another experience
+// for the same movie, with a link to book it.
+export const announceEncore = mutation({
+  args: { eventId: v.id("events"), encoreId: v.id("events") },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx)
+    const event = await ctx.db.get("events", args.eventId)
+    const encore = await ctx.db.get("events", args.encoreId)
+    if (event === null || encore === null) throw new ConvexError("Experience not found.")
+    if (encore._id === event._id) throw new ConvexError("Pick a different experience.")
+    if (!encore.published) throw new ConvexError("Publish the encore first.")
+    if (encore.startsAt < Date.now()) throw new ConvexError("That experience already happened.")
+    const people = await ctx.db
+      .query("waitlist")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .take(1000)
+    const now = Date.now()
+    for (const p of people) {
+      await ctx.db.patch("waitlist", p._id, { encoreAt: now })
+      await ctx.scheduler.runAfter(0, internal.waitlist.sendEncore, {
+        id: p._id,
+        encoreId: encore._id,
+        sentAt: now,
+      })
+    }
+    return people.length
+  },
+})
+
+export const sendEncore = internalMutation({
+  args: { id: v.id("waitlist"), encoreId: v.id("events"), sentAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const entry = await ctx.db.get("waitlist", args.id)
+    const encore = await ctx.db.get("events", args.encoreId)
+    if (!entry || !encore) return null
+    const title = await ctx.db.get("titles", encore.titleId)
+    const name = title?.name ?? "Scenes & Supper"
+    const when = encore.comingSoon
+      ? "Date coming soon"
+      : new Date(encore.startsAt).toLocaleString("en-US", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: "America/New_York",
+        })
+    const ticketsUrl = `${SITE_URL}/experiences/${encore.slug}`
+    const copy = await emailCopy(ctx, name)
+    await sendEmail(
+      ctx,
+      entry.email,
+      copy.encoreSubject,
+      [
+        copy.encoreIntro,
+        "",
+        `When: ${when}`,
+        `Where: ${encore.address}`,
+        "",
+        `${copy.encoreButton}: ${ticketsUrl}`,
+        "",
+        copy.encoreSignoff,
+      ].join("\n"),
+      `encore-${entry._id}-${args.sentAt}`,
+      encoreHtml({
+        name,
+        posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+        when,
+        address: encore.address,
+        ticketsUrl,
+        copy,
         siteUrl: SITE_URL,
       }),
     )

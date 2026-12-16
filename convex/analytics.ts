@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { dayOf, emailOf, requireStaff, requireSuper } from "./lib"
+import { dayOf, requireStaff, requireSuper } from "./lib"
+import { buyerOf } from "./orders"
 
 type Metric = Doc<"analyticsDaily">["metric"]
 
@@ -278,8 +279,7 @@ export const orders = query({
     const names = await eventNames(ctx, new Set(orders.map((o) => o.eventId)))
     return await Promise.all(
       orders.map(async (o) => {
-        const user = await ctx.db.get("users", o.userId)
-        const buyer = user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() : ""
+        const buyer = await buyerOf(ctx, o)
         const n = names.get(o.eventId)
         const subtotalCents = subtotalOf(o)
         return {
@@ -289,8 +289,9 @@ export const orders = query({
           experience: n?.name ?? "Deleted experience",
           eventId: o.eventId,
           startsAt: n?.event?.comingSoon ? null : (n?.event?.startsAt ?? null),
-          buyer: buyer || user?.name || "",
-          email: await emailOf(ctx, o.userId),
+          buyer: buyer.name,
+          email: buyer.email,
+          guestCheckout: buyer.guest,
           guests: (o.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`.trim()),
           items: o.items ?? [
             {

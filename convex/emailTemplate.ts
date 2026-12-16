@@ -92,6 +92,8 @@ export function confirmationHtml(o: {
   tickets?: string[]
   guests: string[]
   detailsUrl: string
+  // The order's private ticket page.
+  ticketsUrl: string
   copy: EmailCopy
   siteUrl: string
 }) {
@@ -127,7 +129,7 @@ export function confirmationHtml(o: {
   ${RULE}
   <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(c.confirmIntro)}${guests ? ` ${escape(c.confirmGuests)}` : ""}</td></tr>
   ${guests ? `<tr><td style="padding:18px 32px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;color:#f4efe6;">${guests}</table></td></tr>` : ""}
-  ${button(`${SITE_URL}/account`, c.confirmButton)}
+  ${button(o.ticketsUrl, c.confirmButton)}
   ${smallLink(o.detailsUrl, c.confirmDetails)}`,
   })
 }
@@ -194,16 +196,17 @@ export function waitlistHtml(o: {
   when: string
   partySize: number
   ticketsUrl: string
+  copy: EmailCopy
   siteUrl: string
 }) {
-  const intro = `Seats just opened up for ${o.name}. You asked about ${o.partySize === 1 ? "1 seat" : `${o.partySize} seats`}. They go to whoever books first, so don't wait.`
+  const c = o.copy
   return shell({
-    title: `Seats opened up: ${o.name}`,
-    preheader: intro,
+    title: c.reopenedSubject,
+    preheader: c.reopenedIntro,
     siteUrl: o.siteUrl,
-    signoff: "See you at the table.",
+    signoff: c.reopenedSignoff,
     body: `
-  ${heroRow(posterBackground(o.posterUrl), "Seats opened up", escape(o.name))}
+  ${heroRow(posterBackground(o.posterUrl), c.reopenedHeading, escape(o.name))}
   <tr><td style="padding:28px 32px 8px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${MONO};font-size:13px;color:#f4efe6;"><tr>
       ${column("When", escape(o.when), "50%")}
@@ -211,8 +214,76 @@ export function waitlistHtml(o: {
     </tr></table>
   </td></tr>
   ${RULE}
-  <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(intro)}</td></tr>
-  ${button(o.ticketsUrl, "Book seats")}`,
+  <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(c.reopenedIntro)}</td></tr>
+  ${button(o.ticketsUrl, c.reopenedButton)}`,
+  })
+}
+
+// A sold-out experience's waitlist hears about its encore (another experience, same movie).
+export function encoreHtml(o: {
+  name: string
+  posterUrl: string | null
+  when: string
+  address: string
+  ticketsUrl: string
+  copy: EmailCopy
+  siteUrl: string
+}) {
+  const c = o.copy
+  const [street, ...rest] = o.address.split(",")
+  const place = rest.length
+    ? `${escape(street.trim())}<br>${escape(rest.join(",").trim())}`
+    : escape(o.address)
+  return shell({
+    title: c.encoreSubject,
+    preheader: c.encoreIntro,
+    siteUrl: o.siteUrl,
+    signoff: c.encoreSignoff,
+    body: `
+  ${heroRow(posterBackground(o.posterUrl), c.encoreHeading, escape(o.name))}
+  <tr><td style="padding:28px 32px 8px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${MONO};font-size:13px;color:#f4efe6;"><tr>
+      ${column("When", escape(o.when), "50%")}
+      ${column("Where", place, "50%")}
+    </tr></table>
+  </td></tr>
+  ${RULE}
+  <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(c.encoreIntro)}</td></tr>
+  ${button(o.ticketsUrl, c.encoreButton)}`,
+  })
+}
+
+// Every order bought with one email address, each with its private ticket link.
+export function findTicketsHtml(o: {
+  orders: { name: string; when: string; url: string }[]
+  copy: EmailCopy
+  siteUrl: string
+}) {
+  const c = o.copy
+  const cell = "border-top:1px solid rgba(244,239,230,0.15);"
+  return shell({
+    title: c.findSubject,
+    preheader: c.findIntro,
+    siteUrl: o.siteUrl,
+    signoff: c.findSignoff,
+    footer: "If you didn't ask for this, you can ignore this email.",
+    body: `
+  <tr><td style="padding:56px 32px 0;">
+    <div style="font-family:${SERIF};font-style:italic;font-size:22px;">${splitLast(c.findHeading)}</div>
+    <div style="padding-top:6px;font-size:52px;line-height:0.95;font-weight:900;letter-spacing:-0.03em;text-transform:uppercase;">Scenes &amp; Supper</div>
+  </td></tr>
+  ${RULE}
+  <tr><td style="padding:24px 32px 0;font-size:16px;line-height:1.6;color:#d9d4cb;">${escape(c.findIntro)}</td></tr>
+  <tr><td style="padding:20px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.5;color:#f4efe6;">
+      ${o.orders
+        .map(
+          (order) =>
+            `<tr><td valign="top" style="padding:14px 16px 14px 0;${cell}"><div style="font-weight:700;">${escape(order.name)}</div><div style="font-family:${MONO};font-size:13px;color:#a9a5a0;">${escape(order.when)}</div></td><td align="right" valign="middle" style="padding:14px 0;${cell}"><a href="${escape(order.url)}" style="color:#f4efe6;font-weight:700;">${escape(c.findButton)}</a></td></tr>`,
+        )
+        .join("")}
+    </table>
+  </td></tr>`,
   })
 }
 
@@ -221,6 +292,7 @@ export function ticketOrderHtml(o: {
   title: string
   rows: [string, string][]
   guestsUrl: string
+  copy: EmailCopy
   siteUrl: string
 }) {
   const cell = "border-top:1px solid rgba(244,239,230,0.15);"
@@ -228,7 +300,7 @@ export function ticketOrderHtml(o: {
     title: o.title,
     preheader: o.title,
     siteUrl: o.siteUrl,
-    signoff: "Scenes & Supper team",
+    signoff: o.copy.teamSignoff,
     body: `
   <tr><td style="padding:8px 32px 0;font-size:28px;font-weight:900;line-height:1.15;">${escape(o.title)}</td></tr>
   <tr><td style="padding:20px 32px 0;">
@@ -241,6 +313,6 @@ export function ticketOrderHtml(o: {
         .join("")}
     </table>
   </td></tr>
-  ${button(o.guestsUrl, "Open the guest list")}`,
+  ${button(o.guestsUrl, o.copy.teamButton)}`,
   })
 }

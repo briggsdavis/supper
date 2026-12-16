@@ -155,6 +155,12 @@ export function SiteFooter() {
               FAQ
             </Link>
             <Link
+              to="/find-tickets"
+              className={`${mono} supper-aberration text-muted uppercase hover:text-paper`}
+            >
+              Find my tickets
+            </Link>
+            <Link
               to="/refund-policy"
               className={`${mono} supper-aberration text-muted uppercase hover:text-paper`}
             >

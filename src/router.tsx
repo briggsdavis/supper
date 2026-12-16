@@ -69,6 +69,14 @@ export const router = createBrowserRouter([
         lazy: () => load(import("./routes/ticket.tsx")),
       },
       {
+        path: "tickets/:token",
+        lazy: () => load(import("./routes/ticket.tsx")),
+      },
+      {
+        path: "find-tickets",
+        lazy: () => load(import("./routes/find-tickets.tsx")),
+      },
+      {
         path: "checkout/success",
         lazy: () => load(import("./routes/checkout-success.tsx")),
       },
@@ -166,8 +174,16 @@ export const router = createBrowserRouter([
             lazy: () => load(import("./routes/admin/categories.tsx")),
           },
           {
+            path: "email-templates/:id",
+            lazy: () => load(import("./routes/admin/email-templates.tsx")),
+          },
+          {
+            path: "email-campaigns",
+            lazy: () => load(import("./routes/admin/email-campaigns.tsx")),
+          },
+          {
             path: "email-text",
-            lazy: () => load(import("./routes/admin/email-text.tsx")),
+            element: <Navigate to="/admin/email-templates/confirmation" replace />,
           },
         ],
       },

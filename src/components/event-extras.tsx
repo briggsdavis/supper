@@ -1,4 +1,4 @@
-import { Check, Export } from "@phosphor-icons/react"
+import { Check, Copy, Export } from "@phosphor-icons/react"
 import { useMutation } from "convex/react"
 import { useState, type ReactNode } from "react"
 import { api } from "../../convex/_generated/api"
@@ -46,30 +46,47 @@ export function EventBanners({ event, large }: { event: BannerEvent; large?: boo
   )
 }
 
+// Share opens the device's share sheet (or copies where there is none); the button next to
+// it always just copies the link.
 export function ShareButton({ title, text }: { title: string; text?: string }) {
   const [copied, setCopied] = useState(false)
+  const url = () => window.location.href.split(/[?#]/)[0]
+  const copy = async () => {
+    await navigator.clipboard.writeText(url())
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      onClick={async () => {
-        const url = window.location.href.split(/[?#]/)[0]
-        if (navigator.share) {
+    <div className="inline-flex items-center gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={async () => {
+          if (!navigator.share) return copy()
           try {
-            await navigator.share({ title, text, url })
+            await navigator.share({ title, text, url: url() })
           } catch {
             // Closing the share sheet is not an error.
           }
-          return
-        }
-        await navigator.clipboard.writeText(url)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
-      }}
-    >
-      {copied ? <Check size={16} aria-hidden="true" /> : <Export size={16} aria-hidden="true" />}
-      {copied ? "Link copied" : "Share"}
-    </Button>
+        }}
+      >
+        <Export size={16} aria-hidden="true" />
+        Share
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={copied ? "Link copied" : "Copy link"}
+        title={copied ? "Link copied" : "Copy link"}
+        className="aspect-square px-0!"
+        onClick={copy}
+      >
+        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+      </Button>
+      <span role="status" className="sr-only">
+        {copied ? "Link copied" : ""}
+      </span>
+    </div>
   )
 }
 

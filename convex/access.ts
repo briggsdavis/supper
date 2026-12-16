@@ -10,8 +10,9 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server"
+import { isMasterEmail, MASTER_EMAILS } from "./masters"
 
-export const MASTER_EMAIL = "info@socialsatisfaction.agency"
+export const MASTER_EMAIL = MASTER_EMAILS[0]
 
 export type AccessRole = "master" | "super" | "admin" | "logistics"
 
@@ -29,7 +30,7 @@ export async function roleForEmail(
 ): Promise<AccessRole | null> {
   if (!email) return null
   const normalized = normalizeEmail(email)
-  if (normalized === MASTER_EMAIL) return "master"
+  if (isMasterEmail(normalized)) return "master"
   const row = await ctx.db
     .query("adminAccess")
     .withIndex("by_email", (q) => q.eq("email", normalized))
@@ -91,6 +92,7 @@ export const list = query({
     if (access?.role !== "master") return []
     const rows = await ctx.db.query("adminAccess").take(500)
     return rows
+      .filter((row) => !isMasterEmail(row.email))
       .map((row) => ({
         _id: row._id,
         email: row.email,
@@ -109,7 +111,7 @@ export const add = mutation({
     const access = await requireManager(ctx)
     const email = normalizeEmail(args.email)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ConvexError("Enter a valid email")
-    if (email === MASTER_EMAIL) throw new ConvexError("That email is the master account")
+    if (isMasterEmail(email)) throw new ConvexError("That email is a master account")
     const name = cleanName(args.name)
     if (!name) throw new ConvexError("Enter a name")
     const existing = await ctx.db
@@ -176,7 +178,7 @@ export const importExisting = internalMutation({
     const added: string[] = []
     for (const raw of (env.ADMIN_EMAILS ?? "").split(",")) {
       const email = normalizeEmail(raw)
-      if (!email || email === MASTER_EMAIL) continue
+      if (!email || isMasterEmail(email)) continue
       const existing = await ctx.db
         .query("adminAccess")
         .withIndex("by_email", (q) => q.eq("email", email))

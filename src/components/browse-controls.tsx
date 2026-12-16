@@ -5,7 +5,7 @@ import { CategoryFilter } from "./category-select.tsx"
 import { Input, Select } from "./ui.tsx"
 
 export type Kind = "" | "movie" | "show"
-export type Sort = "az" | "showing"
+export type Sort = "az" | "showing" | "released"
 
 // Search, Movies/TV shows, category and sort, kept in the URL.
 export function useBrowse() {
@@ -23,11 +23,20 @@ export function useBrowse() {
     search: params.get("q") ?? "",
     kind: (kind === "movie" || kind === "show" ? kind : "") as Kind,
     category: params.get("category") ?? "",
-    sort: (params.get("sort") === "showing" ? "showing" : "az") as Sort,
+    sort: (["showing", "released"].includes(params.get("sort") ?? "")
+      ? params.get("sort")
+      : "az") as Sort,
   }
 }
 
-type Item = { name: string; kind?: string; categories: string[]; showing: number | null }
+type Item = {
+  name: string
+  kind?: string
+  categories: string[]
+  showing: number | null
+  // The movie or show's release year.
+  year: number | null
+}
 
 export function browse<T>(
   items: T[],
@@ -52,6 +61,12 @@ export function browse<T>(
         if (x.showing === null) return 1
         if (y.showing === null) return -1
         return x.showing - y.showing
+      }
+      // Release year: newest first, ones without a year last.
+      if (b.sort === "released" && x.year !== y.year) {
+        if (x.year === null) return 1
+        if (y.year === null) return -1
+        return y.year - x.year
       }
       return x.name.localeCompare(y.name)
     })
@@ -123,6 +138,7 @@ export function BrowseControls({
       >
         <option value="az">A–Z</option>
         <option value="showing">Showing date</option>
+        <option value="released">Release year</option>
       </Select>
     </div>
   )

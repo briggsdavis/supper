@@ -26,6 +26,7 @@ export default function Titles() {
         kind: t.kind,
         categories: t.categories,
         showing: t.nextShow ? t.nextShow.startsAt : null,
+        year: t.year ?? null,
       }),
       b,
       (t) => [t.synopsis],

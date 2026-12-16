@@ -1,21 +1,71 @@
-import { useQuery } from "convex/react"
+import { useMutation, useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { api } from "../../convex/_generated/api"
 import { linesSummary } from "../../convex/tickets.ts"
 import { RequireAuth } from "../components/auth.tsx"
-import { Loading, NotFound, Page, Poster } from "../components/ui.tsx"
+import { Alert, Button, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { mountTicket } from "../effects/chrome-ticket.ts"
-import { TZ, money, time } from "../lib.ts"
+import { TZ, errorText, money, time } from "../lib.ts"
 
 type Order = NonNullable<FunctionReturnType<typeof api.orders.byRef>>
 
+// /tickets/<token>: the private ticket link from the confirmation email. No sign-in needed.
+// /account/tickets/<id>: older links, for the signed-in buyer.
 export default function TicketPage() {
+  const token = useParams().token
+  if (token) return <TokenTicket token={token} />
   return (
     <RequireAuth>
       <TicketView />
     </RequireAuth>
+  )
+}
+
+function TokenTicket({ token }: { token: string }) {
+  const order = useQuery(api.orders.byToken, { token })
+  if (order === undefined) return <Loading />
+  if (order === null || order.status !== "paid" || !order.event) return <NotFound what="ticket" />
+  return (
+    <Page className="max-w-3xl py-16">
+      <MovieTicket order={order} />
+      <Resend token={token} email={order.email} />
+    </Page>
+  )
+}
+
+function Resend({ token, email }: { token: string; email?: string }) {
+  const resend = useMutation(api.orders.resend)
+  const [state, setState] = useState<"idle" | "busy" | "sent">("idle")
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-8">
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={state === "busy"}
+        onClick={async () => {
+          setState("busy")
+          setError(null)
+          try {
+            await resend({ token })
+            setState("sent")
+          } catch (e) {
+            setError(errorText(e))
+            setState("idle")
+          }
+        }}
+      >
+        {state === "busy" ? "Sending…" : "Resend confirmation"}
+      </Button>
+      <p role="status" className="text-sm text-muted">
+        {state === "sent"
+          ? `Sent${email ? ` to ${email}` : ""}. Check your spam folder if it isn't there in a minute.`
+          : "Keep this page's link. Anyone with it can see these tickets."}
+      </p>
+      {error && <Alert>{error}</Alert>}
+    </div>
   )
 }
 

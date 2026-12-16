@@ -49,6 +49,7 @@ export default function Recipes() {
         kind: r.title?.kind,
         categories: r.title?.categories ?? [],
         showing: r.showing,
+        year: r.title?.year ?? null,
       }),
       b,
       (r) => [r.summary, r.title?.name ?? "", ...r.ingredients],

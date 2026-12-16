@@ -165,7 +165,12 @@ export default defineSchema({
     .index("by_published_and_startsAt", ["published", "startsAt"]),
 
   orders: defineTable({
-    userId: v.id("users"),
+    // Unset for guest checkout. The buyer's email is always on `email`.
+    userId: v.optional(v.id("users")),
+    email: v.optional(v.string()),
+    // The private ticket link (/tickets/<token>), so the tickets open without signing in.
+    token: v.optional(v.string()),
+    resentAt: v.optional(v.number()),
     eventId: v.id("events"),
     quantity: v.number(),
     items: v.optional(v.array(vTicketLine)),
@@ -183,13 +188,21 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_eventId", ["eventId"])
     .index("by_userId_and_eventId", ["userId", "eventId"])
+    .index("by_email", ["email"])
+    .index("by_email_and_eventId", ["email", "eventId"])
+    .index("by_token", ["token"])
     .index("by_squareOrderId", ["squareOrderId"]),
+  // When someone last asked Find my tickets for an email, to limit how often it sends.
+  ticketLookups: defineTable({ email: v.string(), sentAt: v.number() }).index("by_email", [
+    "email",
+  ]),
 
   waitlist: defineTable({
     eventId: v.id("events"),
     email: v.string(),
     partySize: v.number(),
     offeredAt: v.optional(v.number()),
+    encoreAt: v.optional(v.number()),
   })
     .index("by_eventId", ["eventId"])
     .index("by_eventId_and_email", ["eventId", "email"]),

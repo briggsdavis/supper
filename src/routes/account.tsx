@@ -88,7 +88,7 @@ function Ticket({ order }: { order: FunctionReturnType<typeof api.orders.mine>[n
   if (!order.event) return null
   return (
     <Link
-      to={`/account/tickets/${order._id}`}
+      to={order.token ? `/tickets/${order.token}` : `/account/tickets/${order._id}`}
       className="flex gap-4 rounded-2xl border border-white/10 p-4 hover:border-white/30"
     >
       <Poster

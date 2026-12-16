@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action, env, internalAction } from "./_generated/server"
 import { SITE_URL } from "./email"
-import { vGuest, vPick } from "./orders"
+import { vBuyer, vGuest, vPick } from "./orders"
 
 const sandbox = env.SQUARE_ENV === "sandbox"
 const API = sandbox ? "https://connect.squareupsandbox.com/v2" : "https://connect.squareup.com/v2"
@@ -52,6 +52,8 @@ export const checkout = action({
     dietary: v.union(v.string(), v.null()),
     allergies: v.optional(v.string()),
     seating: v.optional(v.string()),
+    // Guest checkout: who's buying, when not signed in.
+    buyer: v.optional(vBuyer),
   },
   returns: v.string(),
   handler: async (ctx, args): Promise<string> => {
@@ -73,7 +75,7 @@ export const checkout = action({
           })),
         },
         checkout_options: {
-          redirect_url: `${SITE_URL}/checkout/success?ref=${hold.orderId}`,
+          redirect_url: `${SITE_URL}/checkout/success?t=${hold.token}`,
           ask_for_shipping_address: false,
           enable_coupon: true,
           accepted_payment_methods: sandbox
@@ -104,12 +106,10 @@ export const checkout = action({
 })
 
 export const confirm = action({
-  args: { ref: v.string() },
+  args: { ref: v.optional(v.string()), token: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    const squareOrderId: string | null = await ctx.runQuery(internal.orders.squareOrderIdFor, {
-      ref: args.ref,
-    })
+    const squareOrderId: string | null = await ctx.runQuery(internal.orders.squareOrderIdFor, args)
     if (squareOrderId === null) return null
     const { order } = await square<{ order: SquareOrder }>("GET", `orders/${squareOrderId}`)
     for (const tender of order.tenders ?? []) {
