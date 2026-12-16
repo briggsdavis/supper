@@ -26,10 +26,11 @@ const STATIC = ["/", "/experiences", "/movies", "/recipes", "/faq", "/contact", 
 const APP_PATHS = [
   /^\/$/,
   /^\/(experiences|movies|recipes)(\/[^/]+)?$/,
-  /^\/(contact|faq|refund-policy|sign-in|sign-in-with-link|preferences|chromatic|morphs)$/,
+  /^\/(contact|faq|refund-policy|find-tickets|sign-in|sign-in-with-link|preferences|chromatic|morphs)$/,
   /^\/(dinners|events|titles)(\/[^/]+)?$/,
   /^\/account(\/tickets\/[^/]+)?$/,
   /^\/checkout\/success$/,
+  /^\/tickets\/[^/]+$/,
   /^\/admin(\/.*)?$/,
 ]
 
@@ -154,7 +155,8 @@ export default {
     const headers = new Headers(res.headers)
     headers.delete("Content-Length")
     headers.delete("ETag")
-    if (!meta.found) headers.set("X-Robots-Tag", "noindex")
+    // Private ticket links are never indexed.
+    if (!meta.found || path.startsWith("/tickets/")) headers.set("X-Robots-Tag", "noindex")
     return new Response(rewrite(await res.text(), url.origin, path, meta), {
       status: meta.found ? 200 : 404,
       headers,
