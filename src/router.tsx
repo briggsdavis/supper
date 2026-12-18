@@ -158,6 +158,10 @@ export const router = createBrowserRouter([
             lazy: () => load(import("./routes/admin/team.tsx")),
           },
           {
+            path: "homepage",
+            lazy: () => load(import("./routes/admin/homepage.tsx")),
+          },
+          {
             path: "how-it-works",
             lazy: () => load(import("./routes/admin/how-it-works.tsx")),
           },

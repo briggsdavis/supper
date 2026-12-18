@@ -73,6 +73,8 @@ export default defineSchema({
     .index("by_addedBy", ["addedBy"]),
   announcementBars: defineTable(vAnnouncementFields).index("by_active", ["active"]),
   howItWorks: defineTable({ steps: v.array(vHowItWorksStep) }),
+  // Movies pinned to the front of the home page's Now Playing list, in order.
+  homepage: defineTable({ pinnedTitleIds: v.array(v.id("titles")) }),
   emailCopy: defineTable({ text: v.record(v.string(), v.string()) }),
   popups: defineTable({
     ...vPopupFields,

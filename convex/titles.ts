@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { cleanCategories } from "./categories"
+import { MAX_PINNED, nextPublishedEvent, pinnedTitleIds } from "./homepage"
 import { requireAdmin, uniqueSlug, withRecipeImage } from "./lib"
 import { removeAllMedia, titleMedia } from "./media"
 import { vKind } from "./schema"
@@ -41,10 +42,15 @@ export const list = query({
   },
 })
 
-// Up to four titles with upcoming dinners, soonest first, each with its next showtime.
+// Up to four titles with upcoming dinners, each with its next showtime: the admin's pinned
+// titles first, in their order, then the rest soonest first.
 export const featured = query({
   args: { after: v.number() },
   handler: async (ctx, args) => {
+    const pinned = await pinnedTitleIds(ctx)
+    const pinnedEvents = await Promise.all(
+      pinned.map((id) => nextPublishedEvent(ctx, id, args.after)),
+    )
     const events = await ctx.db
       .query("events")
       .withIndex("by_published_and_startsAt", (q) =>
@@ -52,8 +58,9 @@ export const featured = query({
       )
       .take(50)
     const next = new Map<string, (typeof events)[number]>()
+    for (const e of pinnedEvents) if (e !== null) next.set(e.titleId, e)
     for (const e of events) if (!next.has(e.titleId)) next.set(e.titleId, e)
-    const picks = [...next.values()].slice(0, 4)
+    const picks = [...next.values()].slice(0, MAX_PINNED)
     const titles = await Promise.all(
       picks.map(async (e) => ({ event: e, title: await ctx.db.get("titles", e.titleId) })),
     )
@@ -202,6 +209,11 @@ export const remove = mutation({
     const title = await ctx.db.get("titles", args.id)
     if (title?.posterId) await ctx.storage.delete(title.posterId)
     await ctx.db.delete("titles", args.id)
+    const home = await ctx.db.query("homepage").first()
+    if (home?.pinnedTitleIds.includes(args.id))
+      await ctx.db.patch("homepage", home._id, {
+        pinnedTitleIds: home.pinnedTitleIds.filter((id) => id !== args.id),
+      })
     return null
   },
 })

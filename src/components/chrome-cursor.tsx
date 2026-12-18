@@ -83,6 +83,22 @@ export default function ChromeCursor() {
     })
     dialogs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] })
 
+    // Select pickers and other popovers also open into the top layer, above the cursor.
+    const pickerOpen = () => {
+      try {
+        return document.querySelector("select:open") !== null
+      } catch {
+        return false
+      }
+    }
+    const raiseAfterPicker = () =>
+      requestAnimationFrame(() => {
+        if (pickerOpen()) raise()
+      })
+    const onToggle = (event: Event) => {
+      if (event.target !== layer && (event as ToggleEvent).newState === "open") raise()
+    }
+
     const target = { x: -100, y: -100 }
     const velocity = { x: 0, y: 0 }
     const spring = { x: -100, y: -100 }
@@ -222,6 +238,9 @@ export default function ChromeCursor() {
     window.addEventListener("pointermove", onMove, { passive: true })
     document.addEventListener("pointerleave", onLeave)
     window.addEventListener("blur", onLeave)
+    document.addEventListener("pointerdown", raiseAfterPicker, true)
+    document.addEventListener("keydown", raiseAfterPicker, true)
+    document.addEventListener("toggle", onToggle, true)
     return () => {
       cancelAnimationFrame(raf)
       dialogs.disconnect()
@@ -229,6 +248,9 @@ export default function ChromeCursor() {
       window.removeEventListener("pointermove", onMove)
       document.removeEventListener("pointerleave", onLeave)
       window.removeEventListener("blur", onLeave)
+      document.removeEventListener("pointerdown", raiseAfterPicker, true)
+      document.removeEventListener("keydown", raiseAfterPicker, true)
+      document.removeEventListener("toggle", onToggle, true)
       root.classList.remove("supper-cursor-on")
       layer.remove()
     }

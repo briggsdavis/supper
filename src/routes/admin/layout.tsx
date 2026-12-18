@@ -31,6 +31,7 @@ export default function AdminLayout() {
         page("/admin/movies", "Movies"),
         page("/admin/recipes", "Recipes"),
         page("/admin/categories", "Categories"),
+        page("/admin/homepage", "Homepage"),
         page("/admin/how-it-works", "How it works"),
         page("/admin/emails", "Email signups"),
         ...(access?.role === "master" ? [page("/admin/team", "Team Management")] : []),
