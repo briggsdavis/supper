@@ -108,6 +108,20 @@ export function errorText(e: unknown) {
   return "Something went wrong. Try again."
 }
 
+export const escapeHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+
+export function printHtml(title: string, css: string, body: string) {
+  const w = window.open("", "_blank")
+  if (!w) return
+  w.document.write(`<!doctype html><title>${escapeHtml(title)}</title>
+<style>body{font:12px system-ui,sans-serif;margin:24px}h1{font-size:18px}${css}</style>
+<h1>${escapeHtml(title)}</h1>${body}`)
+  w.document.close()
+  w.focus()
+  w.print()
+}
+
 export const NEXT_KEY = "supper:next"
 
 export function host(url: string) {

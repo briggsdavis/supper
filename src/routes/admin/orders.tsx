@@ -3,8 +3,8 @@ import { useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { Fragment, useState, type ReactNode } from "react"
 import { api } from "../../../convex/_generated/api"
-import { Empty, Input, Loading, Select } from "../../components/ui.tsx"
-import { money, shortDate, time } from "../../lib.ts"
+import { Button, Empty, Input, Loading, Select } from "../../components/ui.tsx"
+import { escapeHtml as esc, longDate, money, printHtml, shortDate, time } from "../../lib.ts"
 
 type Order = FunctionReturnType<typeof api.analytics.orders>[number]
 type SortKey = "date" | "experience" | "buyer" | "tickets" | "quantity" | "discount" | "paid"
@@ -21,6 +21,32 @@ const SORTS: Record<SortKey, (o: Order) => string | number> = {
   quantity: (o) => o.quantity,
   discount: (o) => o.discountCents,
   paid: (o) => o.amountCents,
+}
+
+function exportGuestList(orders: Order[], title: string) {
+  const parties = orders.map((o) => {
+    const named = o.guests.filter(Boolean)
+    const names = named.length ? named : [o.buyer || o.email || "Unknown"]
+    const count = Math.max(o.quantity, names.length)
+    return { lead: o.buyer || o.email || names[0], names, count, unnamed: count - names.length }
+  })
+  const total = parties.reduce((n, p) => n + p.count, 0)
+  const body = parties
+    .map(
+      (p) => `<section><h2>${esc(p.lead)}<span>${p.count} ${p.count === 1 ? "guest" : "guests"}</span></h2>
+<ul>${p.names.map((n) => `<li>${esc(n)}</li>`).join("")}${
+        p.unnamed ? `<li class="muted">+${p.unnamed} unnamed ${p.unnamed === 1 ? "guest" : "guests"}</li>` : ""
+      }</ul></section>`,
+    )
+    .join("")
+  printHtml(
+    title,
+    `section{break-inside:avoid;border-bottom:1px solid #ccc;padding:8px 0}
+h2{font-size:13px;margin:0 0 4px;display:flex;justify-content:space-between}
+h2 span{font-weight:normal;color:#555}ul{margin:0;padding-left:18px}.muted{color:#777}
+.total{margin-top:12px;font-size:14px;font-weight:bold;text-align:right}`,
+    `<p>${parties.length} ${parties.length === 1 ? "order" : "orders"}</p>${body}<p class="total">Total guests: ${total}</p>`,
+  )
 }
 
 const STATUS = {
@@ -128,10 +154,25 @@ export default function AdminOrders() {
           <option value="">All</option>
         </Select>
       </div>
-      <p className="mt-4 text-sm text-neutral-400">
-        {shown.length} orders · {tickets} tickets · {money(total)} paid
-        {discounts > 0 && ` · ${money(discounts)} in discounts`}
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-400">
+          {shown.length} orders · {tickets} tickets · {money(total)} paid
+          {discounts > 0 && ` · ${money(discounts)} in discounts`}
+        </p>
+        <Button
+          variant="ghost"
+          disabled={shown.length === 0}
+          onClick={() => {
+            const e = experience && experiences.find((o) => o.eventId === experience)
+            const title = e
+              ? `Guest list: ${e.experience}${e.startsAt ? ` · ${longDate(e.startsAt)}` : ""}`
+              : "Guest list: all experiences"
+            exportGuestList(shown, title)
+          }}
+        >
+          Export guest list (PDF)
+        </Button>
+      </div>
 
       {shown.length === 0 ? (
         <div className="mt-6">

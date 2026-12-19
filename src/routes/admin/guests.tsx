@@ -5,7 +5,7 @@ import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import { linesSummary } from "../../../convex/tickets.ts"
 import { Alert, Button, Empty, Input, Loading, Select } from "../../components/ui.tsx"
-import { errorText, longDate, shortDate } from "../../lib.ts"
+import { errorText, escapeHtml as esc, longDate, printHtml, shortDate } from "../../lib.ts"
 import EventStats from "./event-stats.tsx"
 
 type Guest = NonNullable<ReturnType<typeof useGuests>>[number]
@@ -54,8 +54,6 @@ const COLUMNS: Record<"front" | "kitchen", [string, (g: Guest) => string][]> = {
 }
 
 function printList(guests: Guest[], view: "front" | "kitchen", title: string) {
-  const esc = (s: string) =>
-    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
   const cols = COLUMNS[view]
   const body = guests
     .map(
@@ -65,18 +63,15 @@ function printList(guests: Guest[], view: "front" | "kitchen", title: string) {
           .join("")}</tr>`,
     )
     .join("")
-  const w = window.open("", "_blank")
-  if (!w) return
-  w.document.write(`<!doctype html><title>${esc(title)}</title>
-<style>body{font:12px system-ui,sans-serif;margin:24px}h1{font-size:18px}table{width:100%;border-collapse:collapse}
+  printHtml(
+    title,
+    `table{width:100%;border-collapse:collapse}
 th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left;vertical-align:top}.box{width:18px}
-.box::before{content:"";display:inline-block;width:12px;height:12px;border:1px solid #000}</style>
-<h1>${esc(title)}</h1><table><tr>${view === "front" ? "<th></th>" : ""}${cols
-    .map(([h]) => `<th>${h}</th>`)
-    .join("")}</tr>${body}</table>`)
-  w.document.close()
-  w.focus()
-  w.print()
+.box::before{content:"";display:inline-block;width:12px;height:12px;border:1px solid #000}`,
+    `<table><tr>${view === "front" ? "<th></th>" : ""}${cols
+      .map(([h]) => `<th>${h}</th>`)
+      .join("")}</tr>${body}</table>`,
+  )
 }
 
 export default function AdminGuests() {
