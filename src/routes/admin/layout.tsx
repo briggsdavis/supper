@@ -102,7 +102,7 @@ export default function AdminLayout() {
   const nav = useRef<HTMLElement>(null)
   const indicator = useHighlight(nav, targetPath, emailsShown)
   const linkClass =
-    "relative rounded-lg px-3 py-2.5 text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent data-highlighted:active:bg-transparent motion-reduce:active:scale-100"
+    "relative rounded-lg px-3 py-2.5 text-sm text-muted transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold in-data-ready:data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent data-highlighted:active:bg-transparent motion-reduce:active:scale-100"
   const navLink = ({
     to,
     name,
@@ -128,7 +128,13 @@ export default function AdminLayout() {
           <aside
             className={`${CARD} p-3 md:sticky md:top-4 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto`}
           >
-            <nav ref={nav} aria-label="Admin navigation" className="relative">
+            <nav
+              ref={nav}
+              aria-label="Admin navigation"
+              // Dark text on the chosen link only while the light highlight is behind it.
+              data-ready={indicator.opacity === 1 || undefined}
+              className="relative"
+            >
               <span
                 aria-hidden="true"
                 className="admin-nav-indicator pointer-events-none absolute top-0 left-0 rounded-lg bg-paper"
@@ -155,7 +161,7 @@ export default function AdminLayout() {
                         // Closed while on an email page: the highlight sits on Emails itself.
                         data-highlighted={(inEmails && !emailsShown) || undefined}
                         onClick={() => setEmailsOpen(!emailsOpen)}
-                        className="relative flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm tracking-normal text-muted normal-case transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent motion-reduce:active:scale-100"
+                        className="relative flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm tracking-normal text-muted normal-case transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:hover:bg-transparent in-data-ready:data-highlighted:text-neutral-950 motion-reduce:active:scale-100"
                       >
                         {group.menu.name}
                         <CaretDown
@@ -247,11 +253,15 @@ function useHighlight(
     placed.current = true
     const ro = new ResizeObserver(() => place(false))
     ro.observe(el)
+    // Links can appear or change after this runs (access loading, the Emails list).
+    const mo = new MutationObserver(() => place(false))
+    mo.observe(el, { subtree: true, childList: true, attributeFilter: ["data-highlighted"] })
     // The Emails list animates its height; measure again once it settles.
     const settle = () => place(false)
     el.addEventListener("transitionend", settle)
     return () => {
       ro.disconnect()
+      mo.disconnect()
       el.removeEventListener("transitionend", settle)
     }
   }, [nav, target, layout])
