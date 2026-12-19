@@ -166,6 +166,12 @@ export function SiteFooter() {
             >
               Refund policy
             </Link>
+            <Link
+              to="/site-reference"
+              className={`${mono} supper-aberration text-muted uppercase hover:text-paper`}
+            >
+              Site reference
+            </Link>
             <a
               href="https://www.instagram.com/scenesandsupper?lqvp=dXl2aWFiOXpnOGk1"
               target="_blank"

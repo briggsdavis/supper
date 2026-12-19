@@ -139,7 +139,8 @@ export default function Home() {
               />
             </h1>
             <p className="mt-3 max-w-[min(35.2svh,20.8rem)] text-sm text-neutral-300">
-              We screen a film and cook the food on screen. Every course lands with its scene.
+              Dinner and a movie in Pittsburgh. We screen a film and cook the food on screen, and
+              every course lands with its scene.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2.5">
               <ButtonLink to="/experiences" className="min-h-10 px-5 text-[0.7rem]">

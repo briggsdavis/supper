@@ -11,6 +11,15 @@ const vMeta = v.union(
     startsAt: v.union(v.number(), v.null()),
     description: v.string(),
     imageUrl: v.union(v.string(), v.null()),
+    event: v.optional(
+      v.object({
+        venue: v.union(v.string(), v.null()),
+        address: v.string(),
+        priceCents: v.number(),
+        soldOut: v.boolean(),
+        runtimeMinutes: v.union(v.number(), v.null()),
+      }),
+    ),
   }),
 )
 
@@ -37,6 +46,13 @@ export const meta = query({
         startsAt: event.comingSoon ? null : event.startsAt,
         description: title?.synopsis ?? "",
         imageUrl: (await poster(event.shareImageId)) ?? (await poster(title?.posterId)),
+        event: {
+          venue: event.venue ?? null,
+          address: event.address,
+          priceCents: event.priceCents,
+          soldOut: event.sold >= event.capacity,
+          runtimeMinutes: event.runtimeMinutes ?? null,
+        },
       }
     }
     if (kind === "title") {
@@ -87,5 +103,60 @@ export const sitemap = query({
     for (const r of await ctx.db.query("recipes").take(2000))
       out.push({ path: `/recipes/${r.slug}`, updated: r._creationTime })
     return out
+  },
+})
+
+// Everything the Site reference page lists.
+export const reference = query({
+  args: {},
+  returns: v.object({
+    events: v.array(
+      v.object({
+        slug: v.string(),
+        name: v.string(),
+        startsAt: v.number(),
+        comingSoon: v.boolean(),
+        venue: v.union(v.string(), v.null()),
+        address: v.string(),
+        priceCents: v.number(),
+        soldOut: v.boolean(),
+      }),
+    ),
+    movies: v.array(v.object({ slug: v.string(), name: v.string() })),
+    recipes: v.array(
+      v.object({ slug: v.string(), name: v.string(), movie: v.union(v.string(), v.null()) }),
+    ),
+  }),
+  handler: async (ctx) => {
+    const titles = await ctx.db.query("titles").take(1000)
+    const names = new Map(titles.map((t) => [t._id as string, t.name]))
+    const events = await ctx.db
+      .query("events")
+      .withIndex("by_published_and_startsAt", (q) => q.eq("published", true))
+      .order("desc")
+      .take(100)
+    const recipes = await ctx.db.query("recipes").take(2000)
+    return {
+      events: events.reverse().map((e) => ({
+        slug: e.slug,
+        name: names.get(e.titleId) ?? "Dinner",
+        startsAt: e.startsAt,
+        comingSoon: e.comingSoon ?? false,
+        venue: e.venue ?? null,
+        address: e.address,
+        priceCents: e.priceCents,
+        soldOut: e.sold >= e.capacity,
+      })),
+      movies: titles
+        .map((t) => ({ slug: t.slug, name: t.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      recipes: recipes
+        .map((r) => ({
+          slug: r.slug,
+          name: r.name,
+          movie: r.titleId ? (names.get(r.titleId) ?? null) : null,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }
   },
 })

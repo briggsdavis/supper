@@ -1,16 +1,16 @@
 export const SITE = "Scenes & Supper"
-export const TAGLINE = "Dinner and a movie, served scene by scene"
+export const TAGLINE = "Dinner and a movie in Pittsburgh"
 export const DEFAULT_DESCRIPTION =
-  "Scenes & Supper screens a film and cooks the food you see on screen. Every course lands with its scene. Book a dinner, browse movies and cook the recipes at home."
+  "Dinner and a movie in Pittsburgh. We screen a film and cook the food you see on screen, serving each course with its scene. Book a dinner or cook the recipes at home."
 
 export const PAGES = {
   "/experiences": [
     "Experiences",
-    "Upcoming Scenes & Supper dinners: a film on screen and every course served with its scene. Book your seats.",
+    "Upcoming dinner-and-a-movie nights in Pittsburgh: a film on screen and every course served with its scene. Book your seats.",
   ],
   "/contact": [
     "Contact",
-    "Plan a private screening, ask about a dinner or suggest a film. Get in touch with Scenes & Supper.",
+    "Plan a private screening in Pittsburgh for a birthday, team night or date night, ask about a dinner or suggest a film.",
   ],
   "/recipes": [
     "Recipes",
@@ -26,7 +26,11 @@ export const PAGES = {
   ],
   "/faq": [
     "FAQ",
-    "How Scenes & Supper dinners work: tickets, dietary needs, refunds and private screenings.",
+    "How Scenes & Supper's Pittsburgh dinner-and-a-movie nights work: tickets, what's included, dietary needs, refunds and private screenings.",
+  ],
+  "/site-reference": [
+    "Site reference",
+    "Facts about Scenes & Supper, a dinner-and-a-movie experience in Pittsburgh, PA, with every dinner, movie, recipe and page on the site.",
   ],
 } as const satisfies Record<string, readonly [string, string]>
 
@@ -36,7 +40,7 @@ export const metaText = (description: string | undefined) =>
   (description || DEFAULT_DESCRIPTION).replace(/\s+/g, " ").trim().slice(0, 160)
 
 export const eventTitle = (name: string | undefined, date: string) =>
-  `${name ?? "Dinner"} Experience, ${date}`
+  `${name ?? "Dinner"} Dinner and a Movie in Pittsburgh, ${date}`
 
 export const recipeTitle = (name: string, movie: string | undefined) =>
   `${name}${movie ? ` from ${movie}` : ""}`

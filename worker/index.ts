@@ -7,6 +7,7 @@ import {
   recipeTitle,
   SITE,
 } from "../src/page-meta.ts"
+import { CITY, EMAIL, INSTAGRAM, referenceHtml, type ReferenceData } from "../src/site-reference.ts"
 
 type Env = { ASSETS: { fetch: (req: Request | string) => Promise<Response> }; CONVEX_URL?: string }
 
@@ -17,16 +18,32 @@ type Meta = {
   startsAt: number | null
   description: string
   imageUrl: string | null
+  event?: {
+    venue: string | null
+    address: string
+    priceCents: number
+    soldOut: boolean
+    runtimeMinutes: number | null
+  }
 }
 
 const DEFAULT_IMAGE = "/og.png"
 const HOME = { title: "", description: DEFAULT_DESCRIPTION, image: null }
 const ROUTES = { experiences: "event", movies: "title", recipes: "recipe" } as const
-const STATIC = ["/", "/experiences", "/movies", "/recipes", "/faq", "/contact", "/refund-policy"]
+const STATIC = [
+  "/",
+  "/experiences",
+  "/movies",
+  "/recipes",
+  "/faq",
+  "/contact",
+  "/refund-policy",
+  "/site-reference",
+]
 const APP_PATHS = [
   /^\/$/,
   /^\/(experiences|movies|recipes)(\/[^/]+)?$/,
-  /^\/(contact|faq|refund-policy|find-tickets|sign-in|sign-in-with-link|preferences|chromatic|morphs)$/,
+  /^\/(contact|faq|refund-policy|site-reference|find-tickets|sign-in|sign-in-with-link|preferences|chromatic|morphs)$/,
   /^\/(dinners|events|titles)(\/[^/]+)?$/,
   /^\/account(\/tickets\/[^/]+)?$/,
   /^\/checkout\/success$/,
@@ -62,7 +79,7 @@ async function convex<T>(env: Env, path: string, args: object): Promise<T | unde
   }
 }
 
-async function pageMeta(env: Env, path: string) {
+async function pageMeta(env: Env, path: string): Promise<PageMeta | null> {
   const fixed = PAGES[path as keyof typeof PAGES]
   if (fixed) return { title: fixed[0], description: fixed[1], image: null, found: true }
   if (path === "/") return { ...HOME, found: true }
@@ -81,19 +98,93 @@ async function pageMeta(env: Env, path: string) {
       : meta.kind === "recipe"
         ? recipeTitle(meta.name, meta.movie ?? undefined)
         : meta.name
-  return { title, description: meta.description, image: meta.imageUrl, found: true }
+  const ld =
+    meta.kind === "event" && meta.event && meta.startsAt !== null
+      ? eventLd(meta, meta.startsAt, meta.event, path)
+      : undefined
+  return { title, description: meta.description, image: meta.imageUrl, found: true, ld }
 }
 
-function rewrite(
-  html: string,
-  origin: string,
-  path: string,
-  meta: NonNullable<Awaited<ReturnType<typeof pageMeta>>>,
-) {
+const organization = (origin: string) => ({
+  "@type": "Organization",
+  "@id": `${origin}/#organization`,
+  name: SITE,
+  url: `${origin}/`,
+  logo: `${origin}/mark.png`,
+  email: EMAIL,
+  sameAs: [INSTAGRAM],
+  description: `A dinner-and-a-movie experience in ${CITY}: we screen a film and cook the food you see on screen, serving each course with its scene.`,
+  areaServed: {
+    "@type": "City",
+    name: "Pittsburgh",
+    containedInPlace: { "@type": "State", name: "Pennsylvania" },
+  },
+})
+
+function eventLd(meta: Meta, startsAt: number, e: NonNullable<Meta["event"]>, path: string) {
+  return (origin: string) => ({
+    "@type": "Event",
+    name: `${meta.name}: Dinner and a Movie in Pittsburgh`,
+    description: meta.description || undefined,
+    startDate: new Date(startsAt).toISOString(),
+    endDate: e.runtimeMinutes
+      ? new Date(startsAt + e.runtimeMinutes * 60_000).toISOString()
+      : undefined,
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    image: meta.imageUrl ? [meta.imageUrl] : undefined,
+    location: {
+      "@type": "Place",
+      name: e.venue ?? SITE,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: e.address,
+        addressLocality: "Pittsburgh",
+        addressRegion: "PA",
+        addressCountry: "US",
+      },
+    },
+    offers: {
+      "@type": "Offer",
+      price: (e.priceCents / 100).toFixed(2),
+      priceCurrency: "USD",
+      availability: e.soldOut ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+      url: origin + path,
+    },
+    organizer: { "@id": `${origin}/#organization` },
+  })
+}
+
+type PageMeta = {
+  title: string
+  description: string
+  image: string | null
+  found: boolean
+  ld?: (origin: string) => object
+}
+
+function rewrite(html: string, origin: string, path: string, meta: PageMeta, body?: string) {
   const title = escape(fullTitle(meta.title))
   const description = escape(metaText(meta.description))
   const image = escape(meta.image ?? origin + DEFAULT_IMAGE)
   const url = escape(origin + (path === "/" ? "/" : path))
+  const graph = [
+    organization(origin),
+    path === "/"
+      ? {
+          "@type": "WebSite",
+          "@id": `${origin}/#website`,
+          name: SITE,
+          url: `${origin}/`,
+          publisher: { "@id": `${origin}/#organization` },
+        }
+      : null,
+    meta.ld?.(origin) ?? null,
+  ].filter(Boolean)
+  const ld = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(
+    /</g,
+    "\\u003c",
+  )
   const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
@@ -107,6 +198,7 @@ function rewrite(
     meta.found
       ? `<link rel="canonical" href="${url}" />`
       : `<meta name="robots" content="noindex" />`,
+    `<script type="application/ld+json">${ld}</script>`,
   ].join("\n    ")
   return html
     .replace(/<title>[\s\S]*?<\/title>/, "")
@@ -114,6 +206,9 @@ function rewrite(
     .replace(/<meta\s+property="og:[^"]+"[\s\S]*?\/>/g, "")
     .replace(/<meta\s+name="twitter:card"[\s\S]*?\/>/, "")
     .replace("</head>", `  ${tags}\n  </head>`)
+    .replace(/<div id="root"([^>]*)><\/div>/, (m, attrs) =>
+      body ? `<div id="root"${attrs}>${body}</div>` : m,
+    )
     .replace(/\n\s*\n(\s*\n)+/g, "\n")
 }
 
@@ -157,7 +252,11 @@ export default {
     headers.delete("ETag")
     // Private ticket links are never indexed.
     if (!meta.found || path.startsWith("/tickets/")) headers.set("X-Robots-Tag", "noindex")
-    return new Response(rewrite(await res.text(), url.origin, path, meta), {
+    const body =
+      path === "/site-reference"
+        ? referenceHtml(await convex<ReferenceData>(env, "seo:reference", {}))
+        : undefined
+    return new Response(rewrite(await res.text(), url.origin, path, meta, body), {
       status: meta.found ? 200 : 404,
       headers,
     })

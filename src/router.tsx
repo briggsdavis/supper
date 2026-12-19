@@ -50,6 +50,7 @@ export const router = createBrowserRouter([
         path: "recipes/:slug",
         lazy: () => load(import("./routes/recipe.tsx")),
       },
+      { path: "site-reference", lazy: () => load(import("./routes/site-reference.tsx")) },
       { path: "sign-in", lazy: () => load(import("./routes/sign-in.tsx")) },
       {
         path: "sign-in-with-link",

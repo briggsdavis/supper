@@ -15,7 +15,7 @@ import Suggestions from "../components/suggestions.tsx"
 import { ButtonLink, Loading, NotFound, Page, Poster } from "../components/ui.tsx"
 import { longDate } from "../lib.ts"
 import { eventTitle } from "../page-meta.ts"
-import { jsonLd, usePageMeta } from "../seo.ts"
+import { usePageMeta } from "../seo.ts"
 
 export default function Event() {
   const { slug = "" } = useParams()
@@ -33,37 +33,8 @@ export default function Event() {
   const name = event?.title?.name ?? preview?.name ?? "Dinner"
   const description = event?.title?.synopsis ?? preview?.description
 
-  const seats = event ? event.capacity - event.sold : 0
   return (
     <Page wide>
-      {event?.published && !event.comingSoon && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={jsonLd({
-            "@context": "https://schema.org",
-            "@type": "Event",
-            name: `${name}: dinner and a movie`,
-            description,
-            startDate: new Date(event.startsAt).toISOString(),
-            eventStatus: "https://schema.org/EventScheduled",
-            eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-            image: event.title?.posterUrl ? [event.title.posterUrl] : undefined,
-            location: {
-              "@type": "Place",
-              name: event.venue ?? "Scenes & Supper",
-              address: event.address,
-            },
-            offers: {
-              "@type": "Offer",
-              price: (event.priceCents / 100).toFixed(2),
-              priceCurrency: "USD",
-              availability: seats > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
-              url: window.location.href,
-            },
-            organizer: { "@type": "Organization", name: "Scenes & Supper" },
-          })}
-        />
-      )}
       {event && !event.published && (
         <p className="mb-6 rounded-xl bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
           Draft. Only admins can see this.
