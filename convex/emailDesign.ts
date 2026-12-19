@@ -77,11 +77,9 @@ export const FONT_NAMES = {
 
 const fill = (text: string, movie: string) => text.replaceAll("{movie}", movie)
 
-// ---- Layered sections ----
-// The email is a stack of sections. In a section, FILL layers (gradients, and images set to
-// fill) cover the section and stack in layer order; CONTENT layers (text, buttons, smaller
-// images) sit on top of every fill, top to bottom in layer order. Layer 0 is the top of the
-// Layers panel: the frontmost fill, and the first content line.
+// ---- Sections ----
+// The email is a stack of sections; each holds items (text, images, buttons) top to bottom.
+// Gradients and fill images came from an earlier version: still accepted, never shown.
 
 const vLayerBase = { id: v.string(), name: v.string(), hidden: v.boolean() }
 
@@ -100,9 +98,12 @@ export const vLayer = v.union(
     ...vLayerBase,
     kind: v.literal("image"),
     imageId: v.optional(v.id("_storage")),
-    // On: covers the whole section, behind the content. Off: sits in the content.
     fill: v.boolean(),
     width: v.number(),
+    // Height as a share of the width (0.5625 is 16:9). 0 or missing keeps the photo's own shape.
+    ratio: v.optional(v.number()),
+    // Edge to edge: ignores the section's side margins.
+    bleed: v.optional(v.boolean()),
     align: vAlign,
     href: v.string(),
     space: v.number(),
@@ -119,7 +120,6 @@ export const vLayer = v.union(
     ...vLayerBase,
     kind: v.literal("gradient"),
     from: v.string(),
-    // 0 to 100: 0 is fully transparent, so a gradient can fade a colour into nothing.
     fromOpacity: v.number(),
     to: v.string(),
     toOpacity: v.number(),
@@ -141,43 +141,20 @@ export const vSection = v.object({
 
 export type Layer = Infer<typeof vLayer>
 export type Section = Infer<typeof vSection>
-export type LayerKind = Layer["kind"]
+export type Item = Exclude<Layer, { kind: "gradient" }>
+export type ItemKind = Item["kind"]
 
-export const isFill = (l: Layer) => l.kind === "gradient" || (l.kind === "image" && l.fill)
+// The items an email shows: no gradients, nothing hidden.
+export const itemsOf = (s: Section) =>
+  s.layers.filter((l): l is Item => l.kind !== "gradient" && !l.hidden)
 
-export function rgba(hex: string, opacity: number) {
-  const h = color(hex).slice(1)
-  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6)
-  const n = parseInt(full, 16)
-  const a = Math.max(0, Math.min(100, opacity)) / 100
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
-}
+export const SIDE = 32
+const WIDTH = 600
 
-// The CSS background for a section's fills, frontmost first (as CSS lists them).
-export function fillCss(section: Section, imageUrl: (id: string | undefined) => string | null) {
-  const layers = section.layers.filter((l) => !l.hidden && isFill(l))
-  const images: string[] = []
-  const sizes: string[] = []
-  for (const l of layers) {
-    if (l.kind === "gradient") {
-      images.push(
-        `linear-gradient(${l.angle}deg,${rgba(l.from, l.fromOpacity)},${rgba(l.to, l.toOpacity)})`,
-      )
-      sizes.push("100% 100%")
-    } else if (l.kind === "image") {
-      const url = imageUrl(l.imageId)
-      if (!url) continue
-      images.push(`url('${url.replace(/'/g, "%27")}')`)
-      sizes.push("cover")
-    }
-  }
-  const firstImage = layers.find((l) => l.kind === "image" && imageUrl(l.imageId))
-  return {
-    image: images.join(","),
-    size: sizes.join(","),
-    // Outlook only shows one plain background image.
-    fallbackImage: firstImage && firstImage.kind === "image" ? imageUrl(firstImage.imageId) : null,
-  }
+// Pixel size of an image in the 600px email.
+export function imageBox(l: Extract<Item, { kind: "image" }>) {
+  const w = Math.round(((l.bleed ? WIDTH : WIDTH - 2 * SIDE) * l.width) / 100)
+  return { w, h: l.ratio ? Math.round(w * l.ratio) : 0 }
 }
 
 export function sectionsHtml(o: {
@@ -194,36 +171,28 @@ export function sectionsHtml(o: {
   const rows = o.sections
     .filter((s) => !s.hidden)
     .map((sec) => {
-      const fills = fillCss(sec, o.imageUrl)
-      const content = sec.layers
-        .filter((l) => !l.hidden && !isFill(l))
+      const content = itemsOf(sec)
         .map((l) => {
-          const pad = `padding:${Math.max(0, l.kind === "gradient" ? 0 : l.space)}px 0 0;`
+          const pad = (bleed?: boolean) =>
+            `padding:${Math.max(0, l.space)}px ${bleed ? 0 : SIDE}px 0;`
           switch (l.kind) {
             case "text":
-              return `<tr><td align="${l.align}" style="${pad}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
+              return `<tr><td align="${l.align}" style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
             case "image": {
               const url = o.imageUrl(l.imageId)
               if (!url) return ""
-              const img = `<img src="${escape(url)}" alt="" width="${Math.round(5.36 * l.width)}" style="display:inline-block;width:${l.width}%;max-width:100%;height:auto;border:0;">`
-              return `<tr><td align="${l.align}" style="${pad}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
+              const { w, h } = imageBox(l)
+              const img = `<img src="${escape(url)}" alt="" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
+              return `<tr><td align="${l.align}" style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
             }
             case "button":
-              return `<tr><td align="${l.align}" style="${pad}"><a href="${escape(l.href || o.link)}" style="display:inline-block;padding:16px 36px;border-radius:999px;background:#f4efe6;color:#0a0a0a;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;">${escape(fill(l.label, o.movie))}</a></td></tr>`
-            default:
-              return ""
+              return `<tr><td align="${l.align}" style="${pad()}"><a href="${escape(l.href || o.link)}" style="display:inline-block;padding:16px 36px;border-radius:999px;background:#f4efe6;color:#0a0a0a;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;">${escape(fill(l.label, o.movie))}</a></td></tr>`
           }
         })
         .join("")
       const secColor = sec.color ? color(sec.color) : ""
-      const style = [
-        secColor && `background-color:${secColor};`,
-        fills.image &&
-          `background-image:${fills.image};background-size:${fills.size};background-position:center;background-repeat:no-repeat;`,
-      ]
-        .filter(Boolean)
-        .join("")
-      return `<tr><td valign="${sec.valign}" height="${Math.max(0, sec.height)}"${secColor ? ` bgcolor="${secColor}"` : ""}${fills.fallbackImage ? ` background="${escape(fills.fallbackImage)}"` : ""} style="${style}height:${Math.max(0, sec.height)}px;padding:${Math.max(0, sec.padding)}px 32px;vertical-align:${sec.valign};">
+      const h = Math.max(0, sec.height)
+      return `<tr><td valign="${sec.valign}"${h ? ` height="${h}"` : ""}${secColor ? ` bgcolor="${secColor}"` : ""} style="${secColor ? `background-color:${secColor};` : ""}${h ? `height:${h}px;` : ""}padding:${Math.max(0, sec.padding)}px 0;vertical-align:${sec.valign};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${content}</table>
 </td></tr>`
     })
@@ -250,7 +219,7 @@ ${rows}
 export function sectionsText(sections: Section[], movie: string, link: string) {
   return sections
     .filter((s) => !s.hidden)
-    .flatMap((s) => s.layers.filter((l) => !l.hidden))
+    .flatMap(itemsOf)
     .map((l) =>
       l.kind === "text"
         ? fill(l.text, movie)

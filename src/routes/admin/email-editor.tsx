@@ -9,10 +9,7 @@ import {
   DesktopTower,
   DeviceMobile,
   DotsSixVertical,
-  Eye,
-  EyeSlash,
   Image as ImageIcon,
-  Rectangle,
   Rows,
   TextT,
   Trash,
@@ -28,20 +25,19 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react"
 import { Link, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import {
-  fillCss,
   FONT_NAMES,
-  isFill,
-  rgba,
+  itemsOf,
   sectionsHtml,
   type Background,
-  type Layer,
-  type LayerKind,
+  type Item,
+  type ItemKind,
   type Section,
 } from "../../../convex/emailDesign.ts"
 import {
@@ -59,13 +55,14 @@ import { useUploadImage } from "../../upload.ts"
 
 type Design = NonNullable<ReturnType<typeof useQuery<typeof api.emailDesigns.get>>>
 type Doc = { name: string; subject: string; background: Background; sections: Section[] }
-type Selection = { section: string; layer?: string } | null
-type NewKind = LayerKind | "section"
+type Selection = { section: string; item?: string } | null
+type NewKind = ItemKind | "section"
 type Target = { section: string | null; at: number }
+type ImageItem = Extract<Item, { kind: "image" }>
 
-// The email builder. The email is a stack of sections; each section holds layers. Fill
-// layers (gradients, fill images) cover the section in layer order; text, buttons and
-// smaller images sit on top. What you see matches what's sent (sectionsHtml).
+// The email builder. The email is a stack of sections, each holding text, images and
+// buttons top to bottom. Drag blocks in from the bar, drag items and sections to move them.
+// What you see matches what's sent (sectionsHtml).
 export default function EmailEditor() {
   const id = useParams().id as Id<"emailDesigns">
   const design = useQuery(api.emailDesigns.get, { id })
@@ -77,19 +74,27 @@ export default function EmailEditor() {
 const BLOCKS: { kind: NewKind; name: string; icon: Icon; hint: string }[] = [
   { kind: "section", name: "Section", icon: Rows, hint: "A new band of the email" },
   { kind: "text", name: "Text", icon: TextT, hint: "In the emails' fonts" },
-  { kind: "image", name: "Image", icon: ImageIcon, hint: "A photo, or a fill" },
+  { kind: "image", name: "Image", icon: ImageIcon, hint: "Any size or shape" },
   { kind: "button", name: "Button", icon: CursorClick, hint: "The site's pill button" },
-  { kind: "gradient", name: "Gradient", icon: Rectangle, hint: "Colour to colour or clear" },
 ]
 
-const KIND_NAMES: Record<LayerKind, string> = {
-  text: "Text",
-  image: "Image",
-  button: "Button",
-  gradient: "Gradient",
-}
+const KIND_NAMES: Record<ItemKind, string> = { text: "Text", image: "Image", button: "Button" }
 
+// Image shapes: height as a share of the width.
+const RATIOS: { label: string; value: number }[] = [
+  { label: "Original", value: 0 },
+  { label: "16:9", value: 9 / 16 },
+  { label: "3:2", value: 2 / 3 },
+  { label: "4:3", value: 3 / 4 },
+  { label: "1:1", value: 1 },
+  { label: "4:5", value: 5 / 4 },
+  { label: "2:3", value: 3 / 2 },
+]
+
+// Drag types: a new block from the bar, an item or a section already in the email.
 const NEW_TYPE = "application/x-email-new-"
+const ITEM_TYPE = "application/x-email-item"
+const SECTION_TYPE = "application/x-email-section"
 const newId = () => crypto.randomUUID()
 
 function newSection(n: number): Section {
@@ -105,7 +110,7 @@ function newSection(n: number): Section {
   }
 }
 
-function newLayer(kind: LayerKind): Layer {
+function newItem(kind: ItemKind): Item {
   const base = { id: newId(), name: KIND_NAMES[kind], hidden: false }
   switch (kind) {
     case "text":
@@ -120,19 +125,19 @@ function newLayer(kind: LayerKind): Layer {
         space: 16,
       }
     case "image":
-      return { ...base, kind, fill: false, width: 100, align: "center", href: "", space: 16 }
-    case "button":
-      return { ...base, kind, label: "Get tickets", href: "", align: "center", space: 24 }
-    case "gradient":
       return {
         ...base,
         kind,
-        from: "#000000",
-        fromOpacity: 100,
-        to: "#000000",
-        toOpacity: 0,
-        angle: 0,
+        fill: false,
+        width: 100,
+        ratio: 0,
+        bleed: true,
+        align: "center",
+        href: "",
+        space: 16,
       }
+    case "button":
+      return { ...base, kind, label: "Get tickets", href: "", align: "center", space: 24 }
   }
 }
 
@@ -154,7 +159,8 @@ const FONT_CSS: Record<string, CSSProperties> = {
   },
 }
 
-// Undo history: each change is a step, except typing in one field, which joins into one.
+// Undo history: each change is a step, except a run of changes to one thing (typing in a
+// field, dragging a slider or a resize handle), which joins into one.
 function useHistory(initial: Doc) {
   const [state, setState] = useState({ doc: initial, past: [] as Doc[], future: [] as Doc[] })
   const last = useRef<{ key: string; at: number } | null>(null)
@@ -194,6 +200,13 @@ function useHistory(initial: Doc) {
 const insertAt = <T,>(list: T[], at: number, item: T) => {
   const i = at < 0 || at > list.length ? list.length : at
   return [...list.slice(0, i), item, ...list.slice(i)]
+}
+
+const dragKind = (e: DragEvent) => {
+  const types = [...e.dataTransfer.types]
+  if (types.includes(ITEM_TYPE)) return "item" as const
+  if (types.includes(SECTION_TYPE)) return "section-move" as const
+  return types.find((t) => t.startsWith(NEW_TYPE))?.slice(NEW_TYPE.length) as NewKind | undefined
 }
 
 function Editor({ design }: { design: Design }) {
@@ -245,19 +258,19 @@ function Editor({ design }: { design: Design }) {
     commit((d) => ({ ...d, sections: fn(d.sections) }), key)
   const editSection = (id: string, fn: (s: Section) => Section, key?: string) =>
     setSections((list) => list.map((s) => (s.id === id ? fn(s) : s)), key)
-  const editLayer = (sectionId: string, layer: Layer, key?: string) =>
+  const editItem = (sectionId: string, item: Item, key?: string) =>
     editSection(
       sectionId,
-      (s) => ({ ...s, layers: s.layers.map((l) => (l.id === layer.id ? layer : l)) }),
+      (s) => ({ ...s, layers: s.layers.map((l) => (l.id === item.id ? item : l)) }),
       key,
     )
 
   const section = sections.find((s) => s.id === selected?.section) ?? null
-  const layer = section?.layers.find((l) => l.id === selected?.layer) ?? null
+  const item = (section && itemsOf(section).find((l) => l.id === selected?.item)) ?? null
 
-  // Adds a block. A section goes after the chosen one (or where it was dropped). A layer
-  // goes into a section, made if there is none: gradients in front of the fills, the rest
-  // where dropped, after the chosen layer, or at the end.
+  // Adds a block. A section goes where it was dropped, or after the chosen one. An item
+  // goes where it was dropped, after the chosen item, or at the end of the chosen (or last)
+  // section; a new section is made if there is none.
   function add(kind: NewKind, target?: Target) {
     if (kind === "section") {
       const s = newSection(sections.length + 1)
@@ -271,65 +284,78 @@ function Editor({ design }: { design: Design }) {
       setSelected({ section: s.id })
       return
     }
-    const l = newLayer(kind)
+    const l = newItem(kind)
     const into =
       target?.section ?? (target ? null : (section?.id ?? sections[sections.length - 1]?.id))
     if (!into) {
       const s = { ...newSection(sections.length + 1), layers: [l] }
-      const at = target ? target.at : sections.length
-      setSections((list) => insertAt(list, at, s))
-      setSelected({ section: s.id, layer: l.id })
+      setSections((list) => insertAt(list, target ? target.at : list.length, s))
+      setSelected({ section: s.id, item: l.id })
       return
     }
     editSection(into, (s) => {
+      const visible = itemsOf(s)
       let at: number
-      if (kind === "gradient") at = 0
-      else if (target && target.section === into) at = contentIndexToLayerIndex(s, target.at)
-      else if (layer && s.id === section?.id) at = s.layers.indexOf(layer) + 1
+      if (target && target.section === into) at = layerIndex(s, visible[target.at]?.id)
+      else if (item && s.id === section?.id) at = s.layers.indexOf(item) + 1
       else at = s.layers.length
       return { ...s, layers: insertAt(s.layers, at, l) }
     })
-    setSelected({ section: into, layer: l.id })
+    setSelected({ section: into, item: l.id })
   }
 
-  function moveLayer(layerId: string, toSection: string, before: string | null) {
-    setSections((list) => {
-      const moving = list.flatMap((s) => s.layers).find((l) => l.id === layerId)
-      if (!moving) return list
-      return list.map((s) => {
-        const layers = s.layers.filter((l) => l.id !== layerId)
-        if (s.id !== toSection) return { ...s, layers }
+  // Moves an item to a spot among a section's visible items (or a new section).
+  function moveItem(itemId: string, target: Target) {
+    const moving = sections.flatMap((s) => s.layers).find((l) => l.id === itemId)
+    if (!moving) return
+    if (target.section === null) {
+      const s = { ...newSection(sections.length + 1), layers: [moving] }
+      setSections((list) =>
+        insertAt(
+          list.map((x) => ({ ...x, layers: x.layers.filter((l) => l.id !== itemId) })),
+          target.at,
+          s,
+        ),
+      )
+      setSelected({ section: s.id, item: itemId })
+      return
+    }
+    const to = sections.find((s) => s.id === target.section)
+    const before = to && itemsOf(to)[target.at]?.id
+    if (before === itemId) return
+    setSections((list) =>
+      list.map((s) => {
+        const layers = s.layers.filter((l) => l.id !== itemId)
+        if (s.id !== target.section) return { ...s, layers }
         const at = before ? layers.findIndex((l) => l.id === before) : layers.length
         return { ...s, layers: insertAt(layers, at, moving) }
-      })
-    })
-    setSelected({ section: toSection, layer: layerId })
+      }),
+    )
+    setSelected({ section: target.section, item: itemId })
   }
 
-  function moveSection(sectionId: string, before: string | null) {
+  function moveSection(sectionId: string, at: number) {
     setSections((list) => {
-      const moving = list.find((s) => s.id === sectionId)
-      if (!moving) return list
+      const from = list.findIndex((s) => s.id === sectionId)
+      if (from < 0) return list
       const rest = list.filter((s) => s.id !== sectionId)
-      return insertAt(rest, before ? rest.findIndex((s) => s.id === before) : rest.length, moving)
+      return insertAt(rest, at > from ? at - 1 : at, list[from])
     })
   }
 
-  // Where a block dropped on the email lands: a section slot, or a spot in a section.
-  function dropTarget(e: DragEvent, kind: string): Target {
+  // Where a drag over the email lands: a slot between sections, or a spot in a section.
+  function dropTarget(e: DragEvent, betweenSections: boolean): Target {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-section]")
-    if (kind === "section" || !el) {
+    if (betweenSections || !el) {
       const all = [...(canvas.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])]
       const i = all.findIndex((s) => {
         const r = s.getBoundingClientRect()
         return e.clientY < r.top + r.height / 2
       })
-      const at = i < 0 ? all.length : i
-      // Map visible sections back to positions in the full list (hidden ones aren't drawn).
-      const id = all[at]?.dataset.section
+      const id = all[i]?.dataset.section
       return { section: null, at: id ? sections.findIndex((s) => s.id === id) : sections.length }
     }
-    const items = [...el.querySelectorAll<HTMLElement>("[data-content]")]
+    const items = [...el.querySelectorAll<HTMLElement>("[data-item]")]
     const i = items.findIndex((c) => {
       const r = c.getBoundingClientRect()
       return e.clientY < r.top + r.height / 2
@@ -350,7 +376,6 @@ function Editor({ design }: { design: Design }) {
     }
   }
 
-  const imageUrl = (id: string | undefined) => (id ? (urls[id] ?? null) : null)
   const html = useMemo(
     () =>
       preview
@@ -366,13 +391,9 @@ function Editor({ design }: { design: Design }) {
         : "",
     [preview, doc, urls],
   )
-  const bgImage = imageUrl(doc.background.imageId)
+  const bgImage = doc.background.imageId ? (urls[doc.background.imageId] ?? null) : null
   const width = phone ? 375 : 600
-  const sidePad = phone ? 20 : 32
-  const newKind = (e: DragEvent) =>
-    [...e.dataTransfer.types].find((t) => t.startsWith(NEW_TYPE))?.slice(NEW_TYPE.length) as
-      | NewKind
-      | undefined
+  const side = phone ? 20 : 32
 
   return (
     <div className="space-y-4">
@@ -451,7 +472,7 @@ function Editor({ design }: { design: Design }) {
       </div>
       {error && <Alert>{error}</Alert>}
 
-      <div role="group" aria-label="Blocks" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div role="group" aria-label="Blocks" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {BLOCKS.map((b) => (
           <button
             key={b.kind}
@@ -474,48 +495,33 @@ function Editor({ design }: { design: Design }) {
         ))}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
-        <LayersPanel
-          sections={sections}
-          selected={selected}
-          urls={urls}
-          onSelect={setSelected}
-          onRenameSection={(id, name) => editSection(id, (s) => ({ ...s, name }), `name-${id}`)}
-          onRenameLayer={(sid, l, name) => editLayer(sid, { ...l, name }, `name-${l.id}`)}
-          onToggleSection={(id) => editSection(id, (s) => ({ ...s, hidden: !s.hidden }))}
-          onToggleLayer={(sid, l) => editLayer(sid, { ...l, hidden: !l.hidden })}
-          onDeleteSection={(id) => {
-            setSections((list) => list.filter((s) => s.id !== id))
-            setSelected(null)
-          }}
-          onDeleteLayer={(sid, id) => {
-            editSection(sid, (s) => ({ ...s, layers: s.layers.filter((l) => l.id !== id) }))
-            setSelected({ section: sid })
-          }}
-          onMoveLayer={moveLayer}
-          onMoveSection={moveSection}
-        />
-
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         {/* The email itself. Clicking around the sections picks the email's background. */}
-        <div className="min-w-0 overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto py-2">
           <div
             ref={canvas}
             aria-label="Email"
             onDragOver={(e) => {
-              const kind = newKind(e)
+              const kind = dragKind(e)
               if (!kind) return
               e.preventDefault()
-              setDrop(dropTarget(e, kind))
+              setDrop(dropTarget(e, kind === "section" || kind === "section-move"))
             }}
             onDragLeave={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null)
             }}
             onDrop={(e) => {
-              const kind = newKind(e)
+              const kind = dragKind(e)
               if (!kind) return
               e.preventDefault()
-              add(kind, dropTarget(e, kind))
               setDrop(null)
+              if (kind === "item") {
+                moveItem(e.dataTransfer.getData(ITEM_TYPE), dropTarget(e, false))
+              } else if (kind === "section-move") {
+                moveSection(e.dataTransfer.getData(SECTION_TYPE), dropTarget(e, true).at)
+              } else {
+                add(kind, dropTarget(e, kind === "section"))
+              }
             }}
             onClick={(e) => {
               if (e.target === e.currentTarget) setSelected(null)
@@ -538,9 +544,8 @@ function Editor({ design }: { design: Design }) {
             {sections.map((s, si) => {
               const line = drop?.section === null && drop.at === si && <DropLine />
               if (s.hidden) return <div key={s.id}>{line}</div>
-              const fills = fillCss(s, imageUrl)
-              const content = s.layers.filter((l) => !l.hidden && !isFill(l))
-              const picked = selected?.section === s.id && !selected.layer
+              const items = itemsOf(s)
+              const picked = selected?.section === s.id && !selected.item
               return (
                 <div key={s.id}>
                   {line}
@@ -550,10 +555,10 @@ function Editor({ design }: { design: Design }) {
                       e.stopPropagation()
                       setSelected({ section: s.id })
                     }}
-                    className={`relative flex cursor-pointer flex-col outline-2 -outline-offset-2 ${picked ? "outline-[#338ced]" : "outline-transparent hover:outline-white/20"}`}
+                    className={`group/section relative flex cursor-pointer flex-col outline-2 -outline-offset-2 ${picked ? "outline-[#338ced]" : "outline-transparent hover:outline-white/20"}`}
                     style={{
                       minHeight: s.height || undefined,
-                      padding: `${s.padding}px ${sidePad}px`,
+                      padding: `${s.padding}px 0`,
                       justifyContent:
                         s.valign === "middle"
                           ? "center"
@@ -561,42 +566,71 @@ function Editor({ design }: { design: Design }) {
                             ? "flex-end"
                             : "flex-start",
                       backgroundColor: s.color || undefined,
-                      backgroundImage: fills.image || undefined,
-                      backgroundSize: fills.size || undefined,
-                      backgroundPosition: "center",
-                      backgroundRepeat: "no-repeat",
                     }}
                   >
-                    {content.length === 0 && (
+                    <span
+                      draggable
+                      title="Drag to move this section"
+                      aria-hidden="true"
+                      onDragStart={(e) => {
+                        e.stopPropagation()
+                        e.dataTransfer.setData(SECTION_TYPE, s.id)
+                        e.dataTransfer.effectAllowed = "move"
+                      }}
+                      onDragEnd={() => setDrop(null)}
+                      className={`absolute top-1 -left-7 cursor-grab rounded p-0.5 text-neutral-500 hover:text-paper ${picked ? "" : "opacity-0 group-hover/section:opacity-100"}`}
+                    >
+                      <DotsSixVertical size={18} />
+                    </span>
+                    {items.length === 0 && (
                       <p className="pointer-events-none py-6 text-center text-xs text-white/40">
-                        {s.name}: drop text, buttons or images here
+                        {s.name}: drop text, images or buttons here
                       </p>
                     )}
-                    {content.map((l, li) => (
-                      <div key={l.id} data-content>
+                    {items.map((l, li) => (
+                      <div key={l.id} data-item>
                         {drop?.section === s.id && drop.at === li && <DropLine />}
                         <div
                           role="button"
                           tabIndex={0}
-                          aria-label={`${l.name} layer`}
+                          draggable
+                          aria-label={`${KIND_NAMES[l.kind]}: drag to move`}
+                          onDragStart={(e) => {
+                            e.stopPropagation()
+                            e.dataTransfer.setData(ITEM_TYPE, l.id)
+                            e.dataTransfer.effectAllowed = "move"
+                          }}
+                          onDragEnd={() => setDrop(null)}
                           onClick={(e) => {
                             e.stopPropagation()
-                            setSelected({ section: s.id, layer: l.id })
+                            setSelected({ section: s.id, item: l.id })
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault()
-                              setSelected({ section: s.id, layer: l.id })
+                              setSelected({ section: s.id, item: l.id })
                             }
                           }}
-                          className={`outline-2 -outline-offset-1 ${selected?.layer === l.id ? "outline-[#338ced]" : "outline-transparent hover:outline-white/25"}`}
-                          style={{ paddingTop: l.kind === "gradient" ? 0 : l.space }}
+                          className={`relative cursor-grab outline-2 -outline-offset-1 active:cursor-grabbing ${selected?.item === l.id ? "outline-[#338ced]" : "outline-transparent hover:outline-white/25"}`}
+                          style={{
+                            marginTop: l.space,
+                            padding: l.kind === "image" && l.bleed ? 0 : `0 ${side}px`,
+                          }}
                         >
-                          <ContentView layer={l} urls={urls} />
+                          {l.kind === "image" ? (
+                            <ImageView
+                              item={l}
+                              url={l.imageId ? urls[l.imageId] : undefined}
+                              picked={selected?.item === l.id}
+                              onResize={(next) => editItem(s.id, next, `resize-${l.id}`)}
+                            />
+                          ) : (
+                            <ContentView item={l} />
+                          )}
                         </div>
                       </div>
                     ))}
-                    {drop?.section === s.id && drop.at === content.length && <DropLine />}
+                    {drop?.section === s.id && drop.at === items.length && <DropLine />}
                   </div>
                 </div>
               )
@@ -612,35 +646,31 @@ function Editor({ design }: { design: Design }) {
           aria-label="Settings"
           className="space-y-4 rounded-lg border border-white/[0.08] p-4 lg:sticky lg:top-4"
         >
-          {section && layer ? (
-            <LayerSettings
-              key={layer.id}
-              layer={layer}
+          {section && item ? (
+            <ItemSettings
+              key={item.id}
+              item={item}
               urls={urls}
-              onChange={(l, key) => editLayer(section.id, l, key)}
+              onChange={(l, key) => editItem(section.id, l, key)}
               onUpload={uploadImage}
               onMove={(dir) => {
-                const i = section.layers.indexOf(layer)
-                if (dir < 0 ? i === 0 : i === section.layers.length - 1) return
-                const before = dir < 0 ? section.layers[i - 1] : section.layers[i + 2]
-                moveLayer(layer.id, section.id, before?.id ?? null)
+                const visible = itemsOf(section)
+                const i = visible.findIndex((l) => l.id === item.id)
+                if (dir < 0 ? i === 0 : i === visible.length - 1) return
+                moveItem(item.id, { section: section.id, at: dir < 0 ? i - 1 : i + 2 })
               }}
               onDuplicate={() => {
-                const copy = { ...layer, id: newId(), name: `${layer.name} copy` }
+                const copy = { ...item, id: newId() }
                 editSection(section.id, (s) => ({
                   ...s,
-                  layers: insertAt(
-                    s.layers,
-                    s.layers.findIndex((l) => l.id === layer.id) + 1,
-                    copy,
-                  ),
+                  layers: insertAt(s.layers, s.layers.findIndex((l) => l.id === item.id) + 1, copy),
                 }))
-                setSelected({ section: section.id, layer: copy.id })
+                setSelected({ section: section.id, item: copy.id })
               }}
               onDelete={() => {
                 editSection(section.id, (s) => ({
                   ...s,
-                  layers: s.layers.filter((l) => l.id !== layer.id),
+                  layers: s.layers.filter((l) => l.id !== item.id),
                 }))
                 setSelected({ section: section.id })
               }}
@@ -653,8 +683,7 @@ function Editor({ design }: { design: Design }) {
               onMove={(dir) => {
                 const i = sections.indexOf(section)
                 if (dir < 0 ? i === 0 : i === sections.length - 1) return
-                const before = dir < 0 ? sections[i - 1] : sections[i + 2]
-                moveSection(section.id, before?.id ?? null)
+                moveSection(section.id, dir < 0 ? i - 1 : i + 2)
               }}
               onDuplicate={() => {
                 const copy = {
@@ -669,6 +698,11 @@ function Editor({ design }: { design: Design }) {
                 setSelected({ section: copy.id })
               }}
               onDelete={() => {
+                if (
+                  section.layers.length &&
+                  !confirm(`Delete this section and the ${section.layers.length} items in it?`)
+                )
+                  return
                 setSections((list) => list.filter((s) => s.id !== section.id))
                 setSelected(null)
               }}
@@ -713,15 +747,10 @@ function Editor({ design }: { design: Design }) {
   )
 }
 
-// A spot among a section's text, buttons and images, as an index into all its layers.
-function contentIndexToLayerIndex(s: Section, contentAt: number) {
-  let seen = 0
-  for (let i = 0; i < s.layers.length; i++) {
-    if (isFill(s.layers[i])) continue
-    if (seen === contentAt) return i
-    seen++
-  }
-  return s.layers.length
+// Where a visible item sits among all of a section's layers (end if not given).
+function layerIndex(s: Section, id: string | undefined) {
+  const i = id ? s.layers.findIndex((l) => l.id === id) : -1
+  return i < 0 ? s.layers.length : i
 }
 
 function DropLine() {
@@ -771,321 +800,115 @@ function IconToggle({
   )
 }
 
-// A text, button or (non-fill) image layer as it looks in the email.
-function ContentView({ layer: l, urls }: { layer: Layer; urls: Record<string, string> }) {
-  switch (l.kind) {
-    case "text":
-      return (
-        <p
-          className="whitespace-pre-line"
-          style={{ ...FONT_CSS[l.font], fontSize: l.size, color: l.color, textAlign: l.align }}
-        >
-          {l.text.replaceAll("{movie}", "Ratatouille")}
-        </p>
-      )
-    case "image": {
-      const url = l.imageId ? urls[l.imageId] : undefined
-      return (
-        <div style={{ textAlign: l.align }}>
-          {url ? (
-            <img
-              src={url}
-              alt=""
-              draggable={false}
-              className="inline-block h-auto max-w-full"
-              style={{ width: `${l.width}%` }}
-            />
-          ) : (
-            <div className="grid h-28 place-items-center rounded border border-dashed border-white/25 text-sm text-neutral-400">
-              Choose an image in Settings
-            </div>
-          )}
-        </div>
-      )
-    }
-    case "button":
-      return (
-        <div style={{ textAlign: l.align }}>
-          <span className="inline-block rounded-full bg-[#f4efe6] px-9 py-4 font-['Fira_Sans',Arial,sans-serif] text-sm font-bold tracking-[0.06em] text-[#0a0a0a] uppercase">
-            {l.label.replaceAll("{movie}", "Ratatouille") || "Button"}
-          </span>
-        </div>
-      )
-    default:
-      return null
-  }
-}
-
-const THUMB =
-  "grid h-7 w-10 shrink-0 place-items-center overflow-hidden rounded border border-white/10 bg-[#1a1b1f]"
-
-// The small picture beside each row in the Layers panel.
-function Thumb({
-  layer,
-  section,
-  urls,
+// An image as it looks in the email. When chosen, its corner handle resizes it: across
+// for the width, down for the shape.
+function ImageView({
+  item: l,
+  url,
+  picked,
+  onResize,
 }: {
-  layer?: Layer
-  section?: Section
-  urls: Record<string, string>
-}) {
-  if (section) {
-    const fills = fillCss(section, (id) => (id ? (urls[id] ?? null) : null))
-    return (
-      <span
-        aria-hidden="true"
-        className={THUMB}
-        style={{
-          backgroundColor: section.color || undefined,
-          backgroundImage: fills.image || undefined,
-          backgroundSize: fills.size || undefined,
-          backgroundPosition: "center",
-        }}
-      >
-        {!fills.image && !section.color && <Rows size={14} className="text-neutral-500" />}
-      </span>
-    )
-  }
-  if (!layer) return null
-  switch (layer.kind) {
-    case "gradient":
-      return (
-        <span
-          aria-hidden="true"
-          className={THUMB}
-          style={{
-            backgroundImage: `linear-gradient(${layer.angle}deg, ${rgba(layer.from, layer.fromOpacity)}, ${rgba(layer.to, layer.toOpacity)}), repeating-conic-gradient(#555 0 25%, #2a2a2a 0 50%)`,
-            backgroundSize: "100% 100%, 8px 8px",
-          }}
-        />
-      )
-    case "image": {
-      const url = layer.imageId ? urls[layer.imageId] : undefined
-      return (
-        <span aria-hidden="true" className={THUMB}>
-          {url ? (
-            <img src={url} alt="" className="size-full object-cover" />
-          ) : (
-            <ImageIcon size={14} className="text-neutral-500" />
-          )}
-        </span>
-      )
-    }
-    case "text":
-      return (
-        <span
-          aria-hidden="true"
-          className={THUMB}
-          style={{ ...FONT_CSS[layer.font], color: layer.color, fontSize: 12 }}
-        >
-          Aa
-        </span>
-      )
-    case "button":
-      return (
-        <span aria-hidden="true" className={THUMB}>
-          <span className="h-2.5 w-6 rounded-full bg-[#f4efe6]" />
-        </span>
-      )
-  }
-}
-
-// Sections with their layers. Higher in a section = in front (fills) and first (content).
-// Drag rows to reorder; drop a layer on another section to move it there.
-function LayersPanel(p: {
-  sections: Section[]
-  selected: Selection
-  urls: Record<string, string>
-  onSelect: (s: Selection) => void
-  onRenameSection: (id: string, name: string) => void
-  onRenameLayer: (sectionId: string, layer: Layer, name: string) => void
-  onToggleSection: (id: string) => void
-  onToggleLayer: (sectionId: string, layer: Layer) => void
-  onDeleteSection: (id: string) => void
-  onDeleteLayer: (sectionId: string, id: string) => void
-  onMoveLayer: (layerId: string, toSection: string, before: string | null) => void
-  onMoveSection: (id: string, before: string | null) => void
-}) {
-  const [over, setOver] = useState<string | null>(null)
-  const has = (e: DragEvent, type: string) => e.dataTransfer.types.includes(type)
-
-  return (
-    <aside
-      aria-label="Layers"
-      className="rounded-lg border border-white/[0.08] p-2 lg:sticky lg:top-4"
-    >
-      <p className="px-2 pt-1 pb-2 text-sm font-semibold text-paper">Layers</p>
-      {p.sections.length === 0 && (
-        <p className="px-2 pb-2 text-xs text-neutral-500">Nothing yet. Add a block above.</p>
-      )}
-      <ul className="space-y-1">
-        {p.sections.map((s) => (
-          <li key={s.id}>
-            <Row
-              id={`s:${s.id}`}
-              over={over}
-              setOver={setOver}
-              picked={p.selected?.section === s.id && !p.selected.layer}
-              hidden={s.hidden}
-              thumb={<Thumb section={s} urls={p.urls} />}
-              name={s.name}
-              bold
-              onSelect={() => p.onSelect({ section: s.id })}
-              onRename={(name) => p.onRenameSection(s.id, name)}
-              onToggle={() => p.onToggleSection(s.id)}
-              onDelete={() => {
-                if (
-                  s.layers.length &&
-                  !confirm(`Delete "${s.name}" and its ${s.layers.length} layers?`)
-                )
-                  return
-                p.onDeleteSection(s.id)
-              }}
-              onDragStart={(e) => e.dataTransfer.setData("application/x-section", s.id)}
-              accepts={(e) => has(e, "application/x-layer") || has(e, "application/x-section")}
-              onDrop={(e) => {
-                const layerId = e.dataTransfer.getData("application/x-layer")
-                const sectionId = e.dataTransfer.getData("application/x-section")
-                if (layerId) p.onMoveLayer(layerId, s.id, s.layers[0]?.id ?? null)
-                else if (sectionId && sectionId !== s.id) p.onMoveSection(sectionId, s.id)
-              }}
-            />
-            {s.layers.length > 0 && (
-              <ul className="mt-1 ml-4 space-y-1 border-l border-white/[0.08] pl-2">
-                {s.layers.map((l) => (
-                  <li key={l.id}>
-                    <Row
-                      id={`l:${l.id}`}
-                      over={over}
-                      setOver={setOver}
-                      picked={p.selected?.layer === l.id}
-                      hidden={l.hidden}
-                      thumb={<Thumb layer={l} urls={p.urls} />}
-                      name={l.name}
-                      tag={isFill(l) ? "Fill" : undefined}
-                      onSelect={() => p.onSelect({ section: s.id, layer: l.id })}
-                      onRename={(name) => p.onRenameLayer(s.id, l, name)}
-                      onToggle={() => p.onToggleLayer(s.id, l)}
-                      onDelete={() => p.onDeleteLayer(s.id, l.id)}
-                      onDragStart={(e) => e.dataTransfer.setData("application/x-layer", l.id)}
-                      accepts={(e) => has(e, "application/x-layer")}
-                      onDrop={(e) => {
-                        const layerId = e.dataTransfer.getData("application/x-layer")
-                        if (layerId && layerId !== l.id) p.onMoveLayer(layerId, s.id, l.id)
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-      {p.sections.length > 0 && (
-        <p className="px-2 pt-3 text-xs text-neutral-500">
-          Drag rows to reorder. Higher in a section is in front.
-        </p>
-      )}
-    </aside>
-  )
-}
-
-function Row(r: {
-  id: string
-  over: string | null
-  setOver: (id: string | null) => void
+  item: ImageItem
+  url: string | undefined
   picked: boolean
-  hidden: boolean
-  thumb: ReactNode
-  name: string
-  bold?: boolean
-  tag?: string
-  onSelect: () => void
-  onRename: (name: string) => void
-  onToggle: () => void
-  onDelete: () => void
-  onDragStart: (e: DragEvent) => void
-  accepts: (e: DragEvent) => boolean
-  onDrop: (e: DragEvent) => void
+  onResize: (l: ImageItem) => void
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  const ratio = l.ratio ?? 0
+
+  function startResize(e: ReactPointerEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    const frame = box.current?.parentElement
+    const img = box.current
+    if (!frame || !img) return
+    const full = frame.clientWidth - parseFloat(getComputedStyle(frame).paddingLeft) * 2
+    const r = img.getBoundingClientRect()
+    const startX = e.clientX
+    const startY = e.clientY
+    const handle = e.currentTarget as HTMLElement
+    handle.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent) => {
+      // Centered images grow both ways, so the pointer moves half as far.
+      const grow = (ev.clientX - startX) * (l.align === "center" ? 2 : 1)
+      const w = Math.max(40, Math.min(full, r.width + grow))
+      const h = Math.max(30, r.height + (ev.clientY - startY))
+      onResize({
+        ...l,
+        width: Math.round((w / full) * 100),
+        ratio: Math.round((h / w) * 100) / 100,
+      })
+    }
+    const up = () => {
+      handle.removeEventListener("pointermove", move)
+      handle.removeEventListener("pointerup", up)
+    }
+    handle.addEventListener("pointermove", move)
+    handle.addEventListener("pointerup", up)
+  }
+
   return (
-    <div
-      draggable
-      onDragStart={(e) => {
-        e.stopPropagation()
-        e.dataTransfer.effectAllowed = "move"
-        r.onDragStart(e)
-      }}
-      onDragOver={(e) => {
-        if (!r.accepts(e)) return
-        e.preventDefault()
-        e.stopPropagation()
-        r.setOver(r.id)
-      }}
-      onDragLeave={() => {
-        if (r.over === r.id) r.setOver(null)
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        r.setOver(null)
-        r.onDrop(e)
-      }}
-      onDragEnd={() => r.setOver(null)}
-      onClick={r.onSelect}
-      className={`flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 ${r.picked ? "bg-white/10" : "hover:bg-white/5"} ${r.over === r.id ? "shadow-[inset_0_2px_0_#338ced]" : ""} ${r.hidden ? "opacity-50" : ""}`}
-    >
-      <DotsSixVertical
-        size={14}
-        aria-hidden="true"
-        className="shrink-0 cursor-grab text-neutral-600"
-      />
-      {r.thumb}
-      <input
-        aria-label="Layer name"
-        value={r.name}
-        maxLength={60}
-        onChange={(e) => r.onRename(e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        onFocus={r.onSelect}
-        className={`min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm text-paper focus:border-white/20 focus:outline-none ${r.bold ? "font-semibold" : ""}`}
-      />
-      {r.tag && <span className="text-[0.65rem] text-neutral-500">{r.tag}</span>}
-      <button
-        type="button"
-        aria-label={r.hidden ? `Show ${r.name}` : `Hide ${r.name}`}
-        title={r.hidden ? "Show" : "Hide"}
-        onClick={(e) => {
-          e.stopPropagation()
-          r.onToggle()
-        }}
-        className="rounded p-1 text-neutral-400 hover:text-paper"
+    <div style={{ textAlign: l.align }}>
+      <div
+        ref={box}
+        className="relative inline-block max-w-full align-top"
+        style={{ width: `${l.width}%` }}
       >
-        {r.hidden ? (
-          <EyeSlash size={14} aria-hidden="true" />
+        {url ? (
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            className="block h-auto w-full object-cover"
+            style={{ aspectRatio: ratio ? `1 / ${ratio}` : undefined }}
+          />
         ) : (
-          <Eye size={14} aria-hidden="true" />
+          <div
+            className="grid min-h-28 w-full place-items-center border border-dashed border-white/25 text-sm text-neutral-400"
+            style={{ aspectRatio: ratio ? `1 / ${ratio}` : undefined }}
+          >
+            Choose an image in Settings
+          </div>
         )}
-      </button>
-      <button
-        type="button"
-        aria-label={`Delete ${r.name}`}
-        title="Delete"
-        onClick={(e) => {
-          e.stopPropagation()
-          r.onDelete()
-        }}
-        className="rounded p-1 text-neutral-400 hover:text-red-300"
-      >
-        <Trash size={14} aria-hidden="true" />
-      </button>
+        {picked && (
+          <span
+            role="presentation"
+            title="Drag to resize"
+            onPointerDown={startResize}
+            onDragStart={(e) => e.preventDefault()}
+            className="absolute -right-1.5 -bottom-1.5 size-4 cursor-nwse-resize rounded-sm border-2 border-[#338ced] bg-white"
+          />
+        )}
+      </div>
     </div>
   )
 }
 
+// A text or button item as it looks in the email.
+function ContentView({ item: l }: { item: Item }) {
+  if (l.kind === "text")
+    return (
+      <p
+        className="whitespace-pre-line"
+        style={{ ...FONT_CSS[l.font], fontSize: l.size, color: l.color, textAlign: l.align }}
+      >
+        {l.text.replaceAll("{movie}", "Ratatouille")}
+      </p>
+    )
+  if (l.kind === "button")
+    return (
+      <div style={{ textAlign: l.align }}>
+        <span className="inline-block rounded-full bg-[#f4efe6] px-9 py-4 font-['Fira_Sans',Arial,sans-serif] text-sm font-bold tracking-[0.06em] text-[#0a0a0a] uppercase">
+          {l.label.replaceAll("{movie}", "Ratatouille") || "Button"}
+        </span>
+      </div>
+    )
+  return null
+}
+
 const ALIGNS = ["left", "center", "right"] as const
 
-function Segmented<T extends string>({
+function Segmented<T extends string | number>({
   label,
   value,
   options,
@@ -1093,25 +916,22 @@ function Segmented<T extends string>({
 }: {
   label: string
   value: T
-  options: readonly T[]
+  options: readonly { label: string; value: T }[]
   onChange: (v: T) => void
 }) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm text-neutral-300">{label}</legend>
-      <div
-        className="grid gap-1 rounded-lg border border-white/[0.08] p-1"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-      >
+      <div className="flex flex-wrap gap-1 rounded-lg border border-white/[0.08] p-1">
         {options.map((o) => (
           <button
-            key={o}
+            key={o.label}
             type="button"
-            aria-pressed={value === o}
-            onClick={() => onChange(o)}
-            className="rounded-md py-1.5 text-xs tracking-normal text-muted normal-case aria-pressed:bg-paper aria-pressed:text-neutral-950"
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+            className="min-w-12 flex-1 rounded-md px-2 py-1.5 text-xs tracking-normal text-muted normal-case aria-pressed:bg-paper aria-pressed:text-neutral-950"
           >
-            {o[0].toUpperCase() + o.slice(1)}
+            {o.label}
           </button>
         ))}
       </div>
@@ -1119,12 +939,16 @@ function Segmented<T extends string>({
   )
 }
 
+const named = <T extends string>(list: readonly T[]) =>
+  list.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))
+
 function Range(p: {
   label: string
   value: number
   min: number
   max: number
-  unit: string
+  step?: number
+  unit?: string
   note?: string
   onChange: (v: number) => void
 }) {
@@ -1132,15 +956,32 @@ function Range(p: {
     <label className="block text-sm">
       <span className="mb-1.5 flex justify-between text-neutral-300">
         {p.label}
-        <span className="text-neutral-500 tabular-nums">{p.note ?? `${p.value}${p.unit}`}</span>
+        <span className="text-neutral-500 tabular-nums">
+          {p.note ?? `${p.value}${p.unit ?? ""}`}
+        </span>
       </span>
       <input
         type="range"
         min={p.min}
         max={p.max}
+        step={p.step}
         value={p.value}
         onChange={(e) => p.onChange(Number(e.target.value))}
         className="w-full accent-[#f4efe6]"
+      />
+    </label>
+  )
+}
+
+function Toggle(p: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
+      {p.label}
+      <input
+        type="checkbox"
+        checked={p.checked}
+        onChange={(e) => p.onChange(e.target.checked)}
+        className="size-4 accent-[#f4efe6]"
       />
     </label>
   )
@@ -1214,48 +1055,29 @@ function Actions(p: {
   onDuplicate: () => void
   onDelete: () => void
 }) {
-  const icon =
-    "rounded-md border border-white/[0.08] p-1.5 text-paper hover:bg-white/5 disabled:opacity-30"
+  const icon = "rounded-md border border-white/[0.08] p-1.5 text-paper hover:bg-white/5"
+  const buttons: [string, ReactNode, () => void, string?][] = [
+    ["Move up", <ArrowUp size={14} aria-hidden="true" />, () => p.onMove(-1)],
+    ["Move down", <ArrowDown size={14} aria-hidden="true" />, () => p.onMove(1)],
+    ["Duplicate", <Copy size={14} aria-hidden="true" />, p.onDuplicate],
+    ["Delete", <Trash size={14} aria-hidden="true" />, p.onDelete, "hover:text-red-300"],
+  ]
   return (
     <div className="flex items-center justify-between gap-2">
       <p className="text-sm font-semibold text-paper">{p.title}</p>
       <div className="flex gap-1">
-        <button
-          type="button"
-          aria-label="Move up"
-          title="Move up"
-          onClick={() => p.onMove(-1)}
-          className={icon}
-        >
-          <ArrowUp size={14} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Move down"
-          title="Move down"
-          onClick={() => p.onMove(1)}
-          className={icon}
-        >
-          <ArrowDown size={14} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Duplicate"
-          title="Duplicate"
-          onClick={p.onDuplicate}
-          className={icon}
-        >
-          <Copy size={14} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Delete"
-          title="Delete"
-          onClick={p.onDelete}
-          className={`${icon} hover:text-red-300`}
-        >
-          <Trash size={14} aria-hidden="true" />
-        </button>
+        {buttons.map(([label, glyph, onClick, extra]) => (
+          <button
+            key={label}
+            type="button"
+            aria-label={label}
+            title={label}
+            onClick={onClick}
+            className={`${icon} ${extra ?? ""}`}
+          >
+            {glyph}
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -1277,7 +1099,7 @@ function BackgroundSettings({
       <div>
         <p className="text-sm font-semibold text-paper">Email background</p>
         <p className="mt-1 text-xs text-neutral-500">
-          Behind every section. Click a section or layer to change it instead.
+          Behind every section. Click a section or item in the email to change it instead.
         </p>
       </div>
       <ColorField
@@ -1311,18 +1133,13 @@ function SectionSettings({
     <>
       <Actions title="Section" onMove={onMove} onDuplicate={onDuplicate} onDelete={onDelete} />
       <p className="text-xs text-neutral-500">
-        Add gradients or fill images to layer over the section's colour. Text, buttons and images
-        sit on top.
+        Drag the handle beside a section to move it, or drag items between sections.
       </p>
-      <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
-        See-through (no colour)
-        <input
-          type="checkbox"
-          checked={!s.color}
-          onChange={(e) => onChange({ ...s, color: e.target.checked ? "" : "#111111" })}
-          className="size-4 accent-[#f4efe6]"
-        />
-      </label>
+      <Toggle
+        label="See-through (no colour)"
+        checked={!s.color}
+        onChange={(on) => onChange({ ...s, color: on ? "" : "#111111" })}
+      />
       {s.color && (
         <ColorField
           label="Colour"
@@ -1342,11 +1159,11 @@ function SectionSettings({
       <Segmented
         label="Content position"
         value={s.valign}
-        options={["top", "middle", "bottom"] as const}
+        options={named(["top", "middle", "bottom"] as const)}
         onChange={(valign) => onChange({ ...s, valign })}
       />
       <Range
-        label="Padding"
+        label="Space above and below"
         value={s.padding}
         min={0}
         max={120}
@@ -1357,8 +1174,8 @@ function SectionSettings({
   )
 }
 
-function LayerSettings({
-  layer: l,
+function ItemSettings({
+  item: l,
   urls,
   onChange,
   onUpload,
@@ -1366,16 +1183,27 @@ function LayerSettings({
   onDuplicate,
   onDelete,
 }: {
-  layer: Layer
+  item: Item
   urls: Record<string, string>
-  onChange: (l: Layer, key?: string) => void
+  onChange: (l: Item, key?: string) => void
   onUpload: (file: File, done: (id: Id<"_storage">) => void) => void
   onMove: (dir: -1 | 1) => void
   onDuplicate: () => void
   onDelete: () => void
 }) {
   const k = (field: string) => `${l.id}-${field}`
-  const space = (space: number) => onChange({ ...l, space } as Layer, k("space"))
+  const space = (space: number) => onChange({ ...l, space }, k("space"))
+  const spaceRange = (
+    <Range label="Space above" value={l.space} min={0} max={160} unit="px" onChange={space} />
+  )
+  const align = (
+    <Segmented
+      label="Alignment"
+      value={l.align}
+      options={named(ALIGNS)}
+      onChange={(align) => onChange({ ...l, align })}
+    />
+  )
   return (
     <>
       <Actions
@@ -1420,13 +1248,8 @@ function LayerSettings({
             value={l.color}
             onChange={(color) => onChange({ ...l, color }, k("color"))}
           />
-          <Segmented
-            label="Alignment"
-            value={l.align}
-            options={ALIGNS}
-            onChange={(align) => onChange({ ...l, align })}
-          />
-          <Range label="Space above" value={l.space} min={0} max={160} unit="px" onChange={space} />
+          {align}
+          {spaceRange}
         </>
       )}
 
@@ -1436,49 +1259,46 @@ function LayerSettings({
             label={l.imageId && urls[l.imageId] ? "Replace image" : "Image"}
             onUpload={(file) => onUpload(file, (imageId) => onChange({ ...l, imageId }))}
           />
-          <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
-            Fill the section (behind content)
-            <input
-              type="checkbox"
-              checked={l.fill}
-              onChange={(e) => onChange({ ...l, fill: e.target.checked })}
-              className="size-4 accent-[#f4efe6]"
+          <Toggle
+            label="Edge to edge"
+            checked={!!l.bleed}
+            onChange={(bleed) => onChange({ ...l, bleed })}
+          />
+          <Range
+            label="Width"
+            value={l.width}
+            min={10}
+            max={100}
+            unit="%"
+            onChange={(width) => onChange({ ...l, width }, k("width"))}
+          />
+          <Segmented
+            label="Shape"
+            value={RATIOS.find((r) => Math.abs(r.value - (l.ratio ?? 0)) < 0.01)?.value ?? -1}
+            options={RATIOS}
+            onChange={(ratio) => onChange({ ...l, ratio })}
+          />
+          <Range
+            label="Height"
+            value={Math.round((l.ratio || 0) * 100)}
+            min={0}
+            max={200}
+            note={l.ratio ? `${Math.round(l.ratio * 100)}% of the width` : "Photo's own shape"}
+            onChange={(h) => onChange({ ...l, ratio: h / 100 }, k("ratio"))}
+          />
+          <p className="text-xs text-neutral-500">
+            Or drag the corner of the chosen image. A new shape crops the photo to fit.
+          </p>
+          {l.width < 100 && align}
+          <Field label="Link (optional)">
+            <Input
+              type="url"
+              placeholder="https://"
+              value={l.href}
+              onChange={(e) => onChange({ ...l, href: e.target.value }, k("href"))}
             />
-          </label>
-          {!l.fill && (
-            <>
-              <Range
-                label="Width"
-                value={l.width}
-                min={10}
-                max={100}
-                unit="%"
-                onChange={(width) => onChange({ ...l, width }, k("width"))}
-              />
-              <Segmented
-                label="Alignment"
-                value={l.align}
-                options={ALIGNS}
-                onChange={(align) => onChange({ ...l, align })}
-              />
-              <Field label="Link (optional)">
-                <Input
-                  type="url"
-                  placeholder="https://"
-                  value={l.href}
-                  onChange={(e) => onChange({ ...l, href: e.target.value }, k("href"))}
-                />
-              </Field>
-              <Range
-                label="Space above"
-                value={l.space}
-                min={0}
-                max={160}
-                unit="px"
-                onChange={space}
-              />
-            </>
-          )}
+          </Field>
+          {spaceRange}
         </>
       )}
 
@@ -1514,53 +1334,8 @@ function LayerSettings({
               experience alert.
             </p>
           )}
-          <Segmented
-            label="Alignment"
-            value={l.align}
-            options={ALIGNS}
-            onChange={(align) => onChange({ ...l, align })}
-          />
-          <Range label="Space above" value={l.space} min={0} max={160} unit="px" onChange={space} />
-        </>
-      )}
-
-      {l.kind === "gradient" && (
-        <>
-          <p className="text-xs text-neutral-500">
-            Covers the whole section. Drag it above an image in Layers to sit on top of it.
-          </p>
-          <ColorField
-            label="From"
-            value={l.from}
-            onChange={(from) => onChange({ ...l, from }, k("from"))}
-          />
-          <Range
-            label="From opacity"
-            value={l.fromOpacity}
-            min={0}
-            max={100}
-            unit="%"
-            note={l.fromOpacity === 0 ? "Clear" : undefined}
-            onChange={(fromOpacity) => onChange({ ...l, fromOpacity }, k("from-o"))}
-          />
-          <ColorField label="To" value={l.to} onChange={(to) => onChange({ ...l, to }, k("to"))} />
-          <Range
-            label="To opacity"
-            value={l.toOpacity}
-            min={0}
-            max={100}
-            unit="%"
-            note={l.toOpacity === 0 ? "Clear" : undefined}
-            onChange={(toOpacity) => onChange({ ...l, toOpacity }, k("to-o"))}
-          />
-          <Range
-            label="Direction"
-            value={l.angle}
-            min={0}
-            max={360}
-            unit="°"
-            onChange={(angle) => onChange({ ...l, angle }, k("angle"))}
-          />
+          {align}
+          {spaceRange}
         </>
       )}
     </>
