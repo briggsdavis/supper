@@ -232,7 +232,13 @@ function PromoTable({ rows, kind }: { rows: PromoRow[]; kind: "popup" | "bar" })
               <td className="max-w-72 px-3 py-2.5">
                 <p className="truncate">{r.title}</p>
                 <p className="text-xs text-muted">
-                  {!r.live ? "Deleted" : r.active ? "Showing now" : "Not showing"}
+                  {r.earlierOf
+                    ? `Earlier version, now "${r.earlierOf}"`
+                    : !r.live
+                      ? "Deleted"
+                      : r.active
+                        ? "Showing now"
+                        : "Not showing"}
                 </p>
               </td>
               <td className={cell}>{r.views.toLocaleString("en-US")}</td>

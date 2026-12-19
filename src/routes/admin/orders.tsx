@@ -113,18 +113,18 @@ export default function AdminOrders() {
   return (
     <div>
       <h1 className="font-display text-4xl text-paper">Orders</h1>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
         <Input
           type="search"
           placeholder="Search buyer or guest name, or email"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
+          className="w-full"
         />
         <Select
           value={experience}
           onChange={(e) => setExperience(e.target.value)}
-          className="w-auto! pr-10"
+          className="w-full pr-10"
           aria-label="Experience"
         >
           <option value="">All experiences</option>
@@ -138,7 +138,7 @@ export default function AdminOrders() {
         <Select
           value={ticket}
           onChange={(e) => setTicket(e.target.value)}
-          className="w-auto! pr-10"
+          className="w-full pr-10"
           aria-label="Ticket type"
         >
           <option value="">All ticket types</option>
@@ -149,7 +149,7 @@ export default function AdminOrders() {
         <Select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="w-auto! pr-10"
+          className="w-full pr-10"
           aria-label="Status"
         >
           <option value="paid">Paid</option>

@@ -385,6 +385,8 @@ export const marketing = query({
       clicks: number
       closes: number
       signups: number
+      // Set when this row is an earlier version of a pop-up that now has another title.
+      earlierOf?: string
     }
     const rows = new Map<string, Row>()
     const row = (kind: PromoKind, id: string, title = "") => {
@@ -439,8 +441,21 @@ export const marketing = query({
       .withIndex("by_creation_time", (q) => q.gte("_creationTime", fromTs))
       .take(20000)
     for (const s of signups) {
-      if (!s.popupId) newsletter++
-      else row("popup", s.popupId, s.popupTitle).signups++
+      if (!s.popupId) {
+        newsletter++
+        continue
+      }
+      // A pop-up can be edited into a different one later. Signups stay with the title they
+      // were collected under, as their own row when that's no longer its title.
+      const now = row("popup", s.popupId)
+      if (!now.title || now.title === s.popupTitle) {
+        now.title ||= s.popupTitle
+        now.signups++
+      } else {
+        const earlier = row("popup", `${s.popupId}#${s.popupTitle}`, s.popupTitle)
+        earlier.earlierOf = now.title
+        earlier.signups++
+      }
     }
 
     const list = [...rows.values()].filter((r) => !removed.has(r.id))
