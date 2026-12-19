@@ -213,25 +213,10 @@ function Preview({ id, name, text }: { id: EmailId; name: string; text: Record<s
         })
     }
   }, [id, text, dinner, movie])
-  const subject = (
-    {
-      confirmation: text.confirmSubject,
-      alert: text.alertSubject,
-      reopened: text.reopenedSubject,
-      encore: text.encoreSubject,
-      "find-tickets": text.findSubject,
-      "sign-in": text.signInSubject,
-      "team-order": text.teamSubject,
-    } satisfies Record<EmailId, string | undefined>
-  )[id]
   const scale = 328 / 600
 
   return (
-    <aside aria-label="Email preview" className="xl:sticky xl:top-22">
-      <p className="mb-1 text-sm text-neutral-400">Preview</p>
-      <p className="mb-3 truncate text-sm text-paper">
-        {(subject ?? "").replaceAll("{movie}", movie)}
-      </p>
+    <aside aria-label="Email preview" className="xl:sticky xl:top-4">
       <div className="h-[540px] w-[330px] overflow-hidden rounded-xl border border-line bg-black">
         <iframe
           title={`${name} preview`}

@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import { Link, Navigate, Outlet, useLocation, useNavigation } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import { RequireAdmin, useMe } from "../../components/auth.tsx"
-import { Page } from "../../components/ui.tsx"
+import { Button, Page } from "../../components/ui.tsx"
 import { EmailSignIn } from "../sign-in.tsx"
 
 export default function AdminLayout() {
@@ -90,8 +90,14 @@ export default function AdminLayout() {
     )
 
   const inEmails = ["email-campaigns", "email-templates", "email-builder"].includes(target ?? "")
+  // Opens by itself when you go to an email page; the button always opens and closes it.
   const [emailsOpen, setEmailsOpen] = useState(inEmails)
-  const emailsShown = emailsOpen || inEmails
+  const [wasInEmails, setWasInEmails] = useState(inEmails)
+  if (inEmails !== wasInEmails) {
+    setWasInEmails(inEmails)
+    if (inEmails) setEmailsOpen(true)
+  }
+  const emailsShown = emailsOpen
 
   const nav = useRef<HTMLElement>(null)
   const indicator = useHighlight(nav, targetPath, emailsShown)
@@ -117,10 +123,10 @@ export default function AdminLayout() {
   return (
     <RequireAdmin signedOut={<EmailSignIn next={pathname + search + hash} admin />}>
       <AdminBar email={access?.email} />
-      <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! pt-6! max-md:px-4!">
+      <Page className="max-w-none! px-[max(3.05vw,0.75rem)]! pt-4! max-md:px-3!">
         <div className="grid items-start gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
           <aside
-            className={`${CARD} p-3 md:sticky md:top-22 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto`}
+            className={`${CARD} p-3 md:sticky md:top-4 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto`}
           >
             <nav ref={nav} aria-label="Admin navigation" className="relative">
               <span
@@ -146,9 +152,10 @@ export default function AdminLayout() {
                         type="button"
                         aria-expanded={emailsShown}
                         aria-controls={`admin-nav-menu-${i}`}
-                        disabled={inEmails}
+                        // Closed while on an email page: the highlight sits on Emails itself.
+                        data-highlighted={(inEmails && !emailsShown) || undefined}
                         onClick={() => setEmailsOpen(!emailsOpen)}
-                        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm tracking-normal text-muted normal-case transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 disabled:cursor-default disabled:text-paper disabled:hover:bg-transparent disabled:active:scale-100 motion-reduce:active:scale-100"
+                        className="relative flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm tracking-normal text-muted normal-case transition-[color,background-color,scale] duration-150 select-none hover:bg-white/5 hover:text-paper active:scale-[0.96] active:bg-white/10 active:duration-75 data-highlighted:font-semibold data-highlighted:text-neutral-950 data-highlighted:hover:bg-transparent motion-reduce:active:scale-100"
                       >
                         {group.menu.name}
                         <CaretDown
@@ -194,7 +201,7 @@ function AdminBar({ email }: { email?: string }) {
   const { signOut } = useAuthActions()
   const name = [me?.firstName, me?.lastName].filter(Boolean).join(" ") || email || ""
   return (
-    <header className="sticky top-0 z-30 flex min-h-16 items-center gap-4 border-b border-white/[0.08] bg-black/80 px-[max(6.1vw,1.25rem)] backdrop-blur-md max-md:px-4">
+    <header className="flex min-h-16 items-center gap-4 px-[max(3.05vw,0.75rem)] pt-2 max-md:px-3">
       <Link to="/admin" aria-label="Scenes & Supper admin" className="shrink-0">
         <img src="/wordmark-logo.svg" alt="" width={1093} height={230} className="h-6 w-auto" />
       </Link>
@@ -203,13 +210,9 @@ function AdminBar({ email }: { email?: string }) {
         <Link to="/" className="text-paper underline-offset-4 hover:underline">
           View site
         </Link>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="rounded-full border border-line px-4 py-1.5 text-xs text-paper hover:bg-white/5"
-        >
+        <Button type="button" onClick={() => void signOut()}>
           Log out
-        </button>
+        </Button>
       </div>
     </header>
   )
@@ -244,7 +247,13 @@ function useHighlight(
     placed.current = true
     const ro = new ResizeObserver(() => place(false))
     ro.observe(el)
-    return () => ro.disconnect()
+    // The Emails list animates its height; measure again once it settles.
+    const settle = () => place(false)
+    el.addEventListener("transitionend", settle)
+    return () => {
+      ro.disconnect()
+      el.removeEventListener("transitionend", settle)
+    }
   }, [nav, target, layout])
   return style
 }

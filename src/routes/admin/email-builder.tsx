@@ -13,6 +13,7 @@ export default function EmailBuilderList() {
   const data = useQuery(api.emailDesigns.list)
   const create = useMutation(api.emailDesigns.create)
   const remove = useMutation(api.emailDesigns.remove)
+  const duplicate = useMutation(api.emailDesigns.duplicate)
   const setRole = useMutation(api.emailDesigns.setRole)
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
@@ -128,6 +129,19 @@ export default function EmailBuilderList() {
                     >
                       Edit
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void run(async () =>
+                          navigate(
+                            `/admin/email-builder/${await duplicate({ id: d._id as Id<"emailDesigns"> })}`,
+                          ),
+                        )
+                      }
+                      className="rounded-full border border-line px-4 py-1.5 text-xs text-paper hover:bg-white/5"
+                    >
+                      Duplicate
+                    </button>
                     <button
                       type="button"
                       onClick={() => {

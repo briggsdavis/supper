@@ -2,7 +2,14 @@ import { ConvexError, v } from "convex/values"
 import type { Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { SITE_URL } from "./email"
-import { designHtml, designText, vBackground, vBlock } from "./emailDesign"
+import {
+  sectionsHtml,
+  sectionsOf,
+  sectionsText,
+  vBackground,
+  vSection,
+  type Section,
+} from "./emailDesign"
 import { EMAIL_FIELDS, type EmailId } from "./emailFields"
 import { requireAdmin } from "./lib"
 
@@ -48,17 +55,21 @@ export const get = query({
     await requireAdmin(ctx)
     const design = await ctx.db.get("emailDesigns", args.id)
     if (!design) return null
-    const ids = [
-      design.background.imageId,
-      ...design.blocks.map((b) => (b.kind === "image" ? b.imageId : undefined)),
-    ]
+    const sections = sectionsOf(design)
     const imageUrls: Record<string, string> = {}
-    for (const id of ids)
-      if (id) {
+    for (const id of [design.background.imageId, ...imageIds(sections)])
+      if (id && !imageUrls[id]) {
         const url = await ctx.storage.getUrl(id)
         if (url) imageUrls[id] = url
       }
-    return { ...design, imageUrls }
+    return {
+      _id: design._id,
+      name: design.name,
+      subject: design.subject,
+      background: design.background,
+      sections,
+      imageUrls,
+    }
   },
 })
 
@@ -71,7 +82,7 @@ export const create = mutation({
       name: "Untitled email",
       subject: "",
       background: BLANK,
-      blocks: [],
+      sections: [],
     })
   },
 })
@@ -82,7 +93,7 @@ export const save = mutation({
     name: v.string(),
     subject: v.string(),
     background: vBackground,
-    blocks: v.array(vBlock),
+    sections: v.array(vSection),
   },
   returns: v.null(),
   handler: async (ctx, { id, ...fields }) => {
@@ -91,11 +102,18 @@ export const save = mutation({
     const name = fields.name.trim() || "Untitled email"
     if (name.length > 120) throw new ConvexError("Keep the name under 120 characters.")
     if (fields.subject.length > 200) throw new ConvexError("Keep the subject under 200 characters.")
-    if (fields.blocks.length > 60) throw new ConvexError("An email can have up to 60 blocks.")
-    for (const b of fields.blocks)
-      if (b.kind === "text" && b.text.length > 5000)
-        throw new ConvexError("Keep each text block under 5,000 characters.")
-    await ctx.db.patch("emailDesigns", id, { ...fields, name, subject: fields.subject.trim() })
+    if (fields.sections.length > 30) throw new ConvexError("An email can have up to 30 sections.")
+    const layers = fields.sections.flatMap((sec) => sec.layers)
+    if (layers.length > 120) throw new ConvexError("An email can have up to 120 layers.")
+    for (const l of layers)
+      if (l.kind === "text" && l.text.length > 5000)
+        throw new ConvexError("Keep each text layer under 5,000 characters.")
+    await ctx.db.patch("emailDesigns", id, {
+      ...fields,
+      blocks: undefined,
+      name,
+      subject: fields.subject.trim(),
+    })
     return null
   },
 })
@@ -107,6 +125,23 @@ export const remove = mutation({
     await requireAdmin(ctx)
     await ctx.db.delete("emailDesigns", args.id)
     return null
+  },
+})
+
+// Copies a designed email (without its role) to start a new one from it.
+export const duplicate = mutation({
+  args: { id: v.id("emailDesigns") },
+  returns: v.id("emailDesigns"),
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx)
+    const design = await ctx.db.get("emailDesigns", args.id)
+    if (!design) throw new ConvexError("Email not found.")
+    return await ctx.db.insert("emailDesigns", {
+      name: `${design.name} (copy)`.slice(0, 120),
+      subject: design.subject,
+      background: design.background,
+      sections: sectionsOf(design),
+    })
   },
 })
 
@@ -123,7 +158,8 @@ export const setRole = mutation({
     if (role !== null) {
       if (!ROLES.includes(role)) throw new ConvexError("Unknown role.")
       if (!design.subject.trim()) throw new ConvexError("Give the email a subject line first.")
-      if (design.blocks.length === 0) throw new ConvexError("Add something to the email first.")
+      if (sectionsOf(design).every((sec) => sec.layers.length === 0))
+        throw new ConvexError("Add something to the email first.")
       const holders = await ctx.db
         .query("emailDesigns")
         .withIndex("by_role", (q) => q.eq("role", role))
@@ -136,6 +172,9 @@ export const setRole = mutation({
   },
 })
 
+const imageIds = (sections: Section[]) =>
+  sections.flatMap((sec) => sec.layers.map((l) => (l.kind === "image" ? l.imageId : undefined)))
+
 // When a designed email holds a role, the sending code uses it in place of the built-in one.
 export async function designedEmail(
   ctx: Pick<QueryCtx, "db" | "storage">,
@@ -147,20 +186,17 @@ export async function designedEmail(
     .withIndex("by_role", (q) => q.eq("role", role))
     .first()
   if (!design) return null
+  const sections = sectionsOf(design)
   const urls = new Map<string, string | null>()
-  for (const id of [
-    design.background.imageId,
-    ...design.blocks.map((b) => (b.kind === "image" ? b.imageId : undefined)),
-  ])
+  for (const id of [design.background.imageId, ...imageIds(sections)])
     if (id && !urls.has(id)) urls.set(id, await ctx.storage.getUrl(id as Id<"_storage">))
-  const subject = design.subject.replaceAll("{movie}", o.movie)
   return {
-    subject,
-    text: designText(design.blocks, o.movie, o.link),
-    html: designHtml({
+    subject: design.subject.replaceAll("{movie}", o.movie),
+    text: sectionsText(sections, o.movie, o.link),
+    html: sectionsHtml({
       subject: design.subject,
       background: design.background,
-      blocks: design.blocks,
+      sections,
       imageUrl: (id) => (id ? (urls.get(id) ?? null) : null),
       movie: o.movie,
       link: o.link,

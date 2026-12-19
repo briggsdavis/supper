@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
-import { vBackground, vBlock } from "./emailDesign"
+import { vBackground, vBlock, vSection } from "./emailDesign"
 
 export const vKind = v.union(v.literal("movie"), v.literal("show"))
 export const vCourse = v.object({
@@ -83,7 +83,9 @@ export default defineSchema({
     name: v.string(),
     subject: v.string(),
     background: vBackground,
-    blocks: v.array(vBlock),
+    // Older designs; new ones use `sections`.
+    blocks: v.optional(v.array(vBlock)),
+    sections: v.optional(v.array(vSection)),
     role: v.optional(v.string()),
   }).index("by_role", ["role"]),
   popups: defineTable({
