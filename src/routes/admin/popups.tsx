@@ -362,7 +362,7 @@ function PopupForm({ popup }: { popup: Popup | null }) {
           }
         />
       </form>
-      <aside aria-label="Popup preview" className="space-y-3 xl:sticky xl:top-26">
+      <aside aria-label="Popup preview" className="space-y-3 xl:sticky xl:top-22">
         <div>
           <p className="font-semibold text-paper">Preview</p>
           <p className="text-sm text-muted">Shown smaller here. Visitors see it full size.</p>

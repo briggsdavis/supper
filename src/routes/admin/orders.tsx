@@ -33,9 +33,13 @@ function exportGuestList(orders: Order[], title: string) {
   const total = parties.reduce((n, p) => n + p.count, 0)
   const body = parties
     .map(
-      (p) => `<section><h2>${esc(p.lead)}<span>${p.count} ${p.count === 1 ? "guest" : "guests"}</span></h2>
+      (
+        p,
+      ) => `<section><h2>${esc(p.lead)}<span>${p.count} ${p.count === 1 ? "guest" : "guests"}</span></h2>
 <ul>${p.names.map((n) => `<li>${esc(n)}</li>`).join("")}${
-        p.unnamed ? `<li class="muted">+${p.unnamed} unnamed ${p.unnamed === 1 ? "guest" : "guests"}</li>` : ""
+        p.unnamed
+          ? `<li class="muted">+${p.unnamed} unnamed ${p.unnamed === 1 ? "guest" : "guests"}</li>`
+          : ""
       }</ul></section>`,
     )
     .join("")

@@ -3,6 +3,7 @@ import { internal } from "./_generated/api"
 import { internalMutation } from "./_generated/server"
 import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
+import { designedEmail } from "./emailDesigns"
 import { alertHtml } from "./emailTemplate"
 import { emailOf } from "./lib"
 import { ticketTypesOf } from "./tickets"
@@ -38,6 +39,7 @@ export const send = internalMutation({
       copy,
       siteUrl: SITE_URL,
     })
+    const custom = await designedEmail(ctx, "alert", { movie: name, link: ticketsUrl })
     const page = await ctx.db
       .query("users")
       .withIndex("by_alerts", (q) => q.eq("alerts", true))
@@ -48,19 +50,20 @@ export const send = internalMutation({
       await sendEmail(
         ctx,
         email,
-        copy.alertSubject,
-        [
-          copy.alertIntro,
-          "",
-          `When: ${when}`,
-          `Where: ${event.address}`,
-          "",
-          `${copy.alertTickets}: ${ticketsUrl}`,
-          "",
-          `${copy.alertUnsubscribe}: ${SITE_URL}/account`,
-        ].join("\n"),
+        custom?.subject ?? copy.alertSubject,
+        custom?.text ??
+          [
+            copy.alertIntro,
+            "",
+            `When: ${when}`,
+            `Where: ${event.address}`,
+            "",
+            `${copy.alertTickets}: ${ticketsUrl}`,
+            "",
+            `${copy.alertUnsubscribe}: ${SITE_URL}/account`,
+          ].join("\n"),
         `alert-${event._id}-${user._id}`,
-        html,
+        custom?.html ?? html,
       )
     }
     if (!page.isDone) {

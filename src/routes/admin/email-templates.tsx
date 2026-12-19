@@ -227,7 +227,7 @@ function Preview({ id, name, text }: { id: EmailId; name: string; text: Record<s
   const scale = 328 / 600
 
   return (
-    <aside aria-label="Email preview" className="xl:sticky xl:top-26">
+    <aside aria-label="Email preview" className="xl:sticky xl:top-22">
       <p className="mb-1 text-sm text-neutral-400">Preview</p>
       <p className="mb-3 truncate text-sm text-paper">
         {(subject ?? "").replaceAll("{movie}", movie)}

@@ -14,6 +14,7 @@ import {
 import { normalizeEmail, ticketEmailRecipients } from "./access"
 import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
+import { designedEmail } from "./emailDesigns"
 import { confirmationHtml, findTicketsHtml, ticketOrderHtml } from "./emailTemplate"
 import { emailOf } from "./lib"
 import {
@@ -398,49 +399,56 @@ async function confirmationEmail(ctx: MutationCtx, orderId: Id<"orders">, key?: 
   const zone = { timeZone: "America/New_York" } as const
   const detailsUrl = `${SITE_URL}/experiences/${event.slug}`
   const copy = await emailCopy(ctx, title?.name ?? "Scenes & Supper")
-  const html = confirmationHtml({
-    copy,
-    siteUrl: SITE_URL,
-    name: title?.name ?? "Scenes & Supper",
-    posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
-    date: new Date(event.startsAt).toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      ...zone,
-    }),
-    time: new Date(event.startsAt).toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      ...zone,
-    }),
-    address: event.address,
-    seats: order.quantity,
-    tickets: order.items?.map((l) => `${l.quantity} × ${l.name}`),
-    guests: (order.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`),
-    detailsUrl,
-    ticketsUrl,
+  const custom = await designedEmail(ctx, "confirmation", {
+    movie: title?.name ?? "Scenes & Supper",
+    link: ticketsUrl,
   })
+  const html =
+    custom?.html ??
+    confirmationHtml({
+      copy,
+      siteUrl: SITE_URL,
+      name: title?.name ?? "Scenes & Supper",
+      posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+      date: new Date(event.startsAt).toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        ...zone,
+      }),
+      time: new Date(event.startsAt).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        ...zone,
+      }),
+      address: event.address,
+      seats: order.quantity,
+      tickets: order.items?.map((l) => `${l.quantity} × ${l.name}`),
+      guests: (order.guests ?? []).map((g) => `${g.firstName} ${g.lastName}`),
+      detailsUrl,
+      ticketsUrl,
+    })
   await sendEmail(
     ctx,
     email,
-    copy.confirmSubject,
-    [
-      `${copy.confirmHeading} ${title?.name ?? "our next dinner"}: ${seats}.`,
-      "",
-      copy.confirmIntro,
-      "",
-      `When: ${when}`,
-      `Where: ${event.address}`,
-      ...(order.guests
-        ? ["", copy.confirmGuests, ...order.guests.map((g) => `${g.firstName} ${g.lastName}`)]
-        : []),
-      "",
-      `${copy.confirmDetails}: ${detailsUrl}`,
-      `${copy.confirmButton}: ${ticketsUrl}`,
-      "",
-      copy.confirmSignoff,
-    ].join("\n"),
+    custom?.subject ?? copy.confirmSubject,
+    custom?.text ??
+      [
+        `${copy.confirmHeading} ${title?.name ?? "our next dinner"}: ${seats}.`,
+        "",
+        copy.confirmIntro,
+        "",
+        `When: ${when}`,
+        `Where: ${event.address}`,
+        ...(order.guests
+          ? ["", copy.confirmGuests, ...order.guests.map((g) => `${g.firstName} ${g.lastName}`)]
+          : []),
+        "",
+        `${copy.confirmDetails}: ${detailsUrl}`,
+        `${copy.confirmButton}: ${ticketsUrl}`,
+        "",
+        copy.confirmSignoff,
+      ].join("\n"),
     key ?? `order-${order._id}`,
     html,
   )
@@ -507,9 +515,18 @@ export const notifyTeam = internalMutation({
     const text = [...rows.map(([k, val]) => `${k}: ${val}`), "", `Guest list: ${guestsUrl}`].join(
       "\n",
     )
-    const html = ticketOrderHtml({ title: subject, rows, guestsUrl, copy, siteUrl: SITE_URL })
+    const custom = await designedEmail(ctx, "team-order", { movie: name, link: guestsUrl })
+    const html =
+      custom?.html ?? ticketOrderHtml({ title: subject, rows, guestsUrl, copy, siteUrl: SITE_URL })
     for (const to of recipients)
-      await sendEmail(ctx, to, subject, text, `team-order-${order._id}-${to}`, html)
+      await sendEmail(
+        ctx,
+        to,
+        custom?.subject ?? subject,
+        custom?.text ?? text,
+        `team-order-${order._id}-${to}`,
+        html,
+      )
     return null
   },
 })
@@ -584,13 +601,19 @@ export const findTickets = mutation({
     }
     if (list.length === 0) return null
     const copy = await emailCopy(ctx, "")
+    // A designed email links to the most recent order's tickets.
+    const custom = await designedEmail(ctx, "find-tickets", {
+      movie: list[0].name,
+      link: list[0].url,
+    })
     await sendEmail(
       ctx,
       email,
-      copy.findSubject,
-      [copy.findIntro, "", ...list.map((o) => `${o.name}, ${o.when}: ${o.url}`)].join("\n"),
+      custom?.subject ?? copy.findSubject,
+      custom?.text ??
+        [copy.findIntro, "", ...list.map((o) => `${o.name}, ${o.when}: ${o.url}`)].join("\n"),
       `find-tickets-${email}-${now}`,
-      findTicketsHtml({ orders: list, copy, siteUrl: SITE_URL }),
+      custom?.html ?? findTicketsHtml({ orders: list, copy, siteUrl: SITE_URL }),
     )
     return null
   },

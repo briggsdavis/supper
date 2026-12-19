@@ -215,13 +215,18 @@ export default function App() {
   })
   const promotions = promotionQuery.status === "success" ? promotionQuery.data : undefined
   const [barHeight, setBarHeight] = useState(0)
+  // Admin pages have their own bar (admin/layout.tsx) instead of the site's navigation.
+  const admin = pathname.startsWith("/admin")
 
   return (
     <>
       <div className="supper-site flex min-h-screen flex-col overflow-x-clip text-neutral-300 selection:bg-paper selection:text-neutral-950">
         <TvStatic />
         <RgbSplitFilter />
-        <div className="supper-header pointer-events-none fixed inset-x-0 top-0 z-40">
+        <div
+          className="supper-header pointer-events-none fixed inset-x-0 top-0 z-40"
+          hidden={admin}
+        >
           {promotions?.announcement && (
             <AnnouncementBar bar={promotions.announcement} onHeightChange={setBarHeight} />
           )}
@@ -252,10 +257,14 @@ export default function App() {
             </div>
           </header>
         </div>
-        <MobileMenu open={menuOpen} account={loading ? null : account} onClose={closeMenu} />
+        <MobileMenu
+          open={menuOpen && !admin}
+          account={loading ? null : account}
+          onClose={closeMenu}
+        />
         <main
           data-route-root
-          className={`flex-1 transition-[margin-top] duration-700 ease-site motion-reduce:transition-none ${home || contact ? "" : "pt-20 md:pt-24"}`}
+          className={`flex-1 transition-[margin-top] duration-700 ease-site motion-reduce:transition-none ${home || contact || admin ? "" : "pt-20 md:pt-24"}`}
           style={promotions?.announcement ? { marginTop: barHeight } : undefined}
         >
           <Outlet />

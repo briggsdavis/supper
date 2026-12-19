@@ -1,10 +1,10 @@
+import { useAuthActions } from "@convex-dev/auth/react"
 import { CaretDown } from "@phosphor-icons/react"
 import { useQuery } from "convex/react"
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { Link, Navigate, Outlet, useLocation, useNavigation } from "react-router"
 import { api } from "../../../convex/_generated/api"
-import { EMAIL_FIELDS } from "../../../convex/emailFields.ts"
-import { RequireAdmin } from "../../components/auth.tsx"
+import { RequireAdmin, useMe } from "../../components/auth.tsx"
 import { Page } from "../../components/ui.tsx"
 import { EmailSignIn } from "../sign-in.tsx"
 
@@ -48,13 +48,15 @@ export default function AdminLayout() {
         name: "Emails",
         pages: [
           { to: "/admin/email-campaigns", name: "Email campaigns" },
-          ...EMAIL_FIELDS.map((e) => ({ to: `/admin/email-templates/${e.id}`, name: e.email })),
-        ].map(({ to, name }) => ({
-          to,
-          name,
-          current: pathname === to,
-          highlighted: targetPath === to,
-        })),
+          { to: "/admin/email-builder", name: "Email builder" },
+        ].map(({ to, name }) => {
+          // The builder and the built-in emails' editors all belong to Email builder.
+          const owns = (path: string) =>
+            to === "/admin/email-builder"
+              ? /^\/admin\/(email-builder|email-templates)(\/|$)/.test(path)
+              : path === to
+          return { to, name, current: owns(pathname), highlighted: owns(targetPath) }
+        }),
       },
     },
     {
@@ -87,7 +89,7 @@ export default function AdminLayout() {
       !/^\/admin\/experiences\/(new|[^/]+)$/.test(pathname)
     )
 
-  const inEmails = target === "email-campaigns" || target === "email-templates"
+  const inEmails = ["email-campaigns", "email-templates", "email-builder"].includes(target ?? "")
   const [emailsOpen, setEmailsOpen] = useState(inEmails)
   const emailsShown = emailsOpen || inEmails
 
@@ -114,9 +116,12 @@ export default function AdminLayout() {
 
   return (
     <RequireAdmin signedOut={<EmailSignIn next={pathname + search + hash} admin />}>
-      <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! max-md:px-4!">
-        <div className="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
-          <aside className="border-b border-line pb-4 md:sticky md:top-26 md:border-r md:border-b-0 md:pr-5 md:pb-0">
+      <AdminBar email={access?.email} />
+      <Page className="max-w-none! px-[max(6.1vw,1.25rem)]! pt-6! max-md:px-4!">
+        <div className="grid items-start gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+          <aside
+            className={`${CARD} p-3 md:sticky md:top-22 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto`}
+          >
             <nav ref={nav} aria-label="Admin navigation" className="relative">
               <span
                 aria-hidden="true"
@@ -171,12 +176,42 @@ export default function AdminLayout() {
               ))}
             </nav>
           </aside>
-          <div className="min-w-0">
+          <div className={`${CARD} min-w-0 p-5 md:p-8`}>
             {blocked ? <Navigate to="/admin/experiences" replace /> : <Outlet />}
           </div>
         </div>
       </Page>
     </RequireAdmin>
+  )
+}
+
+// Dark panels with a thin border, behind the sidebar and each page.
+export const CARD = "rounded-xl border border-white/[0.08] bg-[#0f1013]"
+
+// The admin's own top bar, in place of the site's navigation.
+function AdminBar({ email }: { email?: string }) {
+  const { me } = useMe()
+  const { signOut } = useAuthActions()
+  const name = [me?.firstName, me?.lastName].filter(Boolean).join(" ") || email || ""
+  return (
+    <header className="sticky top-0 z-30 flex min-h-16 items-center gap-4 border-b border-white/[0.08] bg-black/80 px-[max(6.1vw,1.25rem)] backdrop-blur-md max-md:px-4">
+      <Link to="/admin" aria-label="Scenes & Supper admin" className="shrink-0">
+        <img src="/wordmark-logo.svg" alt="" width={1093} height={230} className="h-6 w-auto" />
+      </Link>
+      <div className="ml-auto flex items-center gap-5 text-sm">
+        {name && <span className="text-muted max-sm:hidden">{name}</span>}
+        <Link to="/" className="text-paper underline-offset-4 hover:underline">
+          View site
+        </Link>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="rounded-full border border-line px-4 py-1.5 text-xs text-paper hover:bg-white/5"
+        >
+          Log out
+        </button>
+      </div>
+    </header>
   )
 }
 

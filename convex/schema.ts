@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
+import { vBackground, vBlock } from "./emailDesign"
 
 export const vKind = v.union(v.literal("movie"), v.literal("show"))
 export const vCourse = v.object({
@@ -76,6 +77,15 @@ export default defineSchema({
   // Movies pinned to the front of the home page's Now Playing list, in order.
   homepage: defineTable({ pinnedTitleIds: v.array(v.id("titles")) }),
   emailCopy: defineTable({ text: v.record(v.string(), v.string()) }),
+  // Emails made in the email builder. `role` is when it's sent (one of the built-in emails'
+  // ids); a design with a role replaces that built-in email.
+  emailDesigns: defineTable({
+    name: v.string(),
+    subject: v.string(),
+    background: vBackground,
+    blocks: v.array(vBlock),
+    role: v.optional(v.string()),
+  }).index("by_role", ["role"]),
   popups: defineTable({
     ...vPopupFields,
     imageId: v.optional(v.id("_storage")),

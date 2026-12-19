@@ -182,6 +182,14 @@ export const router = createBrowserRouter([
             lazy: () => load(import("./routes/admin/email-templates.tsx")),
           },
           {
+            path: "email-builder",
+            lazy: () => load(import("./routes/admin/email-builder.tsx")),
+          },
+          {
+            path: "email-builder/:id",
+            lazy: () => load(import("./routes/admin/email-editor.tsx")),
+          },
+          {
             path: "email-campaigns",
             lazy: () => load(import("./routes/admin/email-campaigns.tsx")),
           },

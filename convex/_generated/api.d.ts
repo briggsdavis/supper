@@ -18,6 +18,8 @@ import type * as comments from "../comments.js";
 import type * as crons from "../crons.js";
 import type * as email from "../email.js";
 import type * as emailCopy from "../emailCopy.js";
+import type * as emailDesign from "../emailDesign.js";
+import type * as emailDesigns from "../emailDesigns.js";
 import type * as emailFields from "../emailFields.js";
 import type * as emailTemplate from "../emailTemplate.js";
 import type * as events from "../events.js";
@@ -59,6 +61,8 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   email: typeof email;
   emailCopy: typeof emailCopy;
+  emailDesign: typeof emailDesign;
+  emailDesigns: typeof emailDesigns;
   emailFields: typeof emailFields;
   emailTemplate: typeof emailTemplate;
   events: typeof events;

@@ -4,6 +4,7 @@ import { internalMutation, mutation, query } from "./_generated/server"
 import { normalizeEmail } from "./access"
 import { sendEmail, SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
+import { designedEmail } from "./emailDesigns"
 import { encoreHtml, waitlistHtml } from "./emailTemplate"
 import { requireAdmin, requireStaff } from "./lib"
 import { MAX_PER_PERSON, seatsLeft } from "./tickets"
@@ -94,30 +95,33 @@ export const sendOffer = internalMutation({
         })
     const ticketsUrl = `${SITE_URL}/experiences/${event.slug}`
     const copy = await emailCopy(ctx, name)
+    const custom = await designedEmail(ctx, "reopened", { movie: name, link: ticketsUrl })
     await sendEmail(
       ctx,
       entry.email,
-      copy.reopenedSubject,
-      [
-        copy.reopenedIntro,
-        "",
-        `When: ${when}`,
-        `Party: ${entry.partySize}`,
-        "",
-        `${copy.reopenedButton}: ${ticketsUrl}`,
-        "",
-        copy.reopenedSignoff,
-      ].join("\n"),
+      custom?.subject ?? copy.reopenedSubject,
+      custom?.text ??
+        [
+          copy.reopenedIntro,
+          "",
+          `When: ${when}`,
+          `Party: ${entry.partySize}`,
+          "",
+          `${copy.reopenedButton}: ${ticketsUrl}`,
+          "",
+          copy.reopenedSignoff,
+        ].join("\n"),
       `waitlist-${entry._id}-${args.sentAt}`,
-      waitlistHtml({
-        name,
-        posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
-        when,
-        partySize: entry.partySize,
-        ticketsUrl,
-        copy,
-        siteUrl: SITE_URL,
-      }),
+      custom?.html ??
+        waitlistHtml({
+          name,
+          posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+          when,
+          partySize: entry.partySize,
+          ticketsUrl,
+          copy,
+          siteUrl: SITE_URL,
+        }),
     )
     return null
   },
@@ -195,30 +199,33 @@ export const sendEncore = internalMutation({
         })
     const ticketsUrl = `${SITE_URL}/experiences/${encore.slug}`
     const copy = await emailCopy(ctx, name)
+    const custom = await designedEmail(ctx, "encore", { movie: name, link: ticketsUrl })
     await sendEmail(
       ctx,
       entry.email,
-      copy.encoreSubject,
-      [
-        copy.encoreIntro,
-        "",
-        `When: ${when}`,
-        `Where: ${encore.address}`,
-        "",
-        `${copy.encoreButton}: ${ticketsUrl}`,
-        "",
-        copy.encoreSignoff,
-      ].join("\n"),
+      custom?.subject ?? copy.encoreSubject,
+      custom?.text ??
+        [
+          copy.encoreIntro,
+          "",
+          `When: ${when}`,
+          `Where: ${encore.address}`,
+          "",
+          `${copy.encoreButton}: ${ticketsUrl}`,
+          "",
+          copy.encoreSignoff,
+        ].join("\n"),
       `encore-${entry._id}-${args.sentAt}`,
-      encoreHtml({
-        name,
-        posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
-        when,
-        address: encore.address,
-        ticketsUrl,
-        copy,
-        siteUrl: SITE_URL,
-      }),
+      custom?.html ??
+        encoreHtml({
+          name,
+          posterUrl: title ? (await withPoster(ctx, title)).posterUrl : null,
+          when,
+          address: encore.address,
+          ticketsUrl,
+          copy,
+          siteUrl: SITE_URL,
+        }),
     )
     return null
   },

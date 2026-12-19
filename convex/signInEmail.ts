@@ -3,6 +3,7 @@ import { components } from "./_generated/api"
 import { internalMutation } from "./_generated/server"
 import { SITE_URL } from "./email"
 import { emailCopy } from "./emailCopy"
+import { designedEmail } from "./emailDesigns"
 import { signInHtml } from "./emailTemplate"
 
 // The sign-in add-on only sends a plain-text email. It hands that email to whichever
@@ -41,6 +42,14 @@ export const send = internalMutation({
     if (!link) return await ctx.runMutation(components.resend.lib.sendEmail, args)
     const minutes = Number(args.text?.match(/after (\d+) minutes?/)?.[1] ?? 10)
     const copy = await emailCopy(ctx, "")
+    const custom = await designedEmail(ctx, "sign-in", { movie: "", link })
+    if (custom)
+      return await ctx.runMutation(components.resend.lib.sendEmail, {
+        ...args,
+        subject: custom.subject,
+        text: custom.text,
+        html: custom.html,
+      })
     const text = [
       copy.signInIntro,
       "",
