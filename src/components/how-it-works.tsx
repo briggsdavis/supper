@@ -48,10 +48,10 @@ export default function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className="text-paper">
       <div ref={track} className="relative" style={{ height: `${100 + STEPS.length * 60}svh` }}>
-        <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-24 pb-8">
+        <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-40 pb-6 max-md:pt-28">
           <h2
             id="how-title"
-            className={`${section} ${sectionTitle} mb-10 text-center text-4xl max-md:mb-6 md:text-5xl lg:text-6xl`}
+            className={`${section} ${sectionTitle} mb-7 text-center text-4xl max-md:mb-5 md:text-5xl lg:text-6xl`}
           >
             How it <em>works.</em>
           </h2>
@@ -78,7 +78,7 @@ export default function HowItWorks() {
                       transform: `scale(${(1 - distance * 0.08).toFixed(3)})`,
                     }}
                   >
-                    <div className="aspect-4/3 max-h-[42svh] overflow-hidden rounded-media bg-[#1a1818]">
+                    <div className="aspect-4/3 max-h-[34svh] overflow-hidden rounded-media bg-[#1a1818]">
                       <img
                         src={step.imageUrl ?? undefined}
                         alt=""
@@ -100,7 +100,7 @@ export default function HowItWorks() {
           </div>
 
           {/* Fine-line timeline, margin to margin */}
-          <div className={`${section} mt-8 w-full`} aria-hidden="true">
+          <div className={`${section} mt-6 w-full`} aria-hidden="true">
             <div className="relative h-px bg-line">
               <div
                 className="absolute inset-y-0 left-0 bg-paper"
@@ -135,7 +135,7 @@ export default function HowItWorks() {
               ))}
             </ol>
           </div>
-          <div className="mt-8 flex justify-center max-md:mt-6">
+          <div className="mt-6 flex justify-center max-md:mt-5">
             <Link to="/experiences" className={outlineButton}>
               <PillFace>Book a dinner</PillFace>
             </Link>

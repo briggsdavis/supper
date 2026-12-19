@@ -472,7 +472,7 @@ function Editor({ design }: { design: Design }) {
       </div>
       {error && <Alert>{error}</Alert>}
 
-      <div role="group" aria-label="Blocks" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="group" aria-label="Blocks" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {BLOCKS.map((b) => (
           <button
             key={b.kind}
@@ -493,6 +493,23 @@ function Editor({ design }: { design: Design }) {
             </span>
           </button>
         ))}
+        {/* Not a block: opens the email's background settings. */}
+        <button
+          type="button"
+          aria-pressed={selected === null}
+          onClick={() => setSelected(null)}
+          className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-left tracking-normal normal-case transition-[background-color,scale] duration-150 hover:bg-white/[0.06] active:scale-[0.97] aria-pressed:border-[#338ced]/60"
+        >
+          <span
+            aria-hidden="true"
+            className="size-[18px] shrink-0 rounded-full border border-white/30"
+            style={{ backgroundColor: doc.background.color }}
+          />
+          <span className="min-w-0">
+            <span className="block text-sm text-paper">Background</span>
+            <span className="block truncate text-xs text-neutral-500">The email's colour</span>
+          </span>
+        </button>
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -728,7 +745,7 @@ function Editor({ design }: { design: Design }) {
         >
           <div
             className="flex h-[90vh] max-w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-black"
-            style={{ width: width + 40 }}
+            style={{ width: Math.max(width + 2, 420) }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3">
@@ -739,7 +756,14 @@ function Editor({ design }: { design: Design }) {
                 Close
               </Button>
             </div>
-            <iframe title="Email preview" srcDoc={html} sandbox="" className="flex-1 border-0" />
+            {/* Exactly the chosen view's width, so phone rules apply as in the editor. */}
+            <iframe
+              title="Email preview"
+              srcDoc={html}
+              sandbox=""
+              className="mx-auto max-w-full flex-1 border-0"
+              style={{ width }}
+            />
           </div>
         </div>
       )}

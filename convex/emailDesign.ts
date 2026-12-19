@@ -149,6 +149,7 @@ export const itemsOf = (s: Section) =>
   s.layers.filter((l): l is Item => l.kind !== "gradient" && !l.hidden)
 
 export const SIDE = 32
+export const PHONE_SIDE = 20
 const WIDTH = 600
 
 // Pixel size of an image in the 600px email.
@@ -168,6 +169,11 @@ export function sectionsHtml(o: {
 }) {
   const bgImage = o.imageUrl(o.background.imageId)
   const bg = color(o.background.color)
+  // Phones: the editor's phone view uses 20px side margins, and a shaped image keeps its
+  // shape as it narrows (its fixed height is for 600px wide).
+  const phoneCss = [
+    `.ss-pad{padding-left:${PHONE_SIDE}px!important;padding-right:${PHONE_SIDE}px!important}`,
+  ]
   const rows = o.sections
     .filter((s) => !s.hidden)
     .map((sec) => {
@@ -175,18 +181,21 @@ export function sectionsHtml(o: {
         .map((l) => {
           const pad = (bleed?: boolean) =>
             `padding:${Math.max(0, l.space)}px ${bleed ? 0 : SIDE}px 0;`
+          const padClass = (bleed?: boolean) => (bleed ? "" : ' class="ss-pad"')
           switch (l.kind) {
             case "text":
-              return `<tr><td align="${l.align}" style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
+              return `<tr><td align="${l.align}"${padClass()} style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
             case "image": {
               const url = o.imageUrl(l.imageId)
               if (!url) return ""
               const { w, h } = imageBox(l)
-              const img = `<img src="${escape(url)}" alt="" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
-              return `<tr><td align="${l.align}" style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
+              const cls = `ss-img-${phoneCss.length}`
+              if (h) phoneCss.push(`.${cls}{height:auto!important;aspect-ratio:1/${l.ratio}}`)
+              const img = `<img src="${escape(url)}" alt="" class="${cls}" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
+              return `<tr><td align="${l.align}"${padClass(l.bleed)} style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
             }
             case "button":
-              return `<tr><td align="${l.align}" style="${pad()}"><a href="${escape(l.href || o.link)}" style="display:inline-block;padding:16px 36px;border-radius:999px;background:#f4efe6;color:#0a0a0a;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;">${escape(fill(l.label, o.movie))}</a></td></tr>`
+              return `<tr><td align="${l.align}"${padClass()} style="${pad()}"><a href="${escape(l.href || o.link)}" style="display:inline-block;padding:16px 36px;border-radius:999px;background:#f4efe6;color:#0a0a0a;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;">${escape(fill(l.label, o.movie))}</a></td></tr>`
           }
         })
         .join("")
@@ -203,6 +212,7 @@ export function sectionsHtml(o: {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(fill(o.subject, o.movie))}</title>
+<style>@media (max-width:600px){${phoneCss.join("")}}</style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Fira+Sans:wght@400;700;900&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${bg};">

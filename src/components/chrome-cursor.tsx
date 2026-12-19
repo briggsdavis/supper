@@ -133,6 +133,14 @@ export default function ChromeCursor() {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
     }
 
+    const onOut = (event: PointerEvent) => {
+      if (event.relatedTarget === null || event.relatedTarget instanceof HTMLIFrameElement) {
+        cancelAnimationFrame(raf)
+        raf = 0
+        onLeave()
+      }
+    }
+
     function frame() {
       raf = 0
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -237,6 +245,10 @@ export default function ChromeCursor() {
     window.addEventListener("resize", size)
     window.addEventListener("pointermove", onMove, { passive: true })
     document.addEventListener("pointerleave", onLeave)
+    // Into an iframe (like the email preview) the page stops hearing the mouse, so hide the
+    // drop there rather than leave it stuck at the frame's edge. The frame shows the normal
+    // pointer.
+    document.addEventListener("pointerout", onOut)
     window.addEventListener("blur", onLeave)
     document.addEventListener("pointerdown", raiseAfterPicker, true)
     document.addEventListener("keydown", raiseAfterPicker, true)
@@ -247,6 +259,7 @@ export default function ChromeCursor() {
       window.removeEventListener("resize", size)
       window.removeEventListener("pointermove", onMove)
       document.removeEventListener("pointerleave", onLeave)
+      document.removeEventListener("pointerout", onOut)
       window.removeEventListener("blur", onLeave)
       document.removeEventListener("pointerdown", raiseAfterPicker, true)
       document.removeEventListener("keydown", raiseAfterPicker, true)
