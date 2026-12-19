@@ -1,6 +1,7 @@
+import { ArrowLeft } from "@phosphor-icons/react"
 import { useMutation, useQuery } from "convex/react"
 import { useMemo, useState } from "react"
-import { useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { EmailCopy } from "../../../convex/emailCopy.ts"
 import type { EmailId } from "../../../convex/emailFields.ts"
@@ -51,77 +52,85 @@ function EmailForm({ section }: { section: Sections[number] }) {
   const [saved, setSaved] = useState(false)
 
   return (
-    <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_330px]">
-      <form
-        className="max-w-4xl space-y-8"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          setBusy(true)
-          setError(null)
-          setSaved(false)
-          try {
-            await save({
-              email: section.id,
-              text: Object.fromEntries(
-                section.fields
-                  .map((f) => [f.key, (text[f.key] ?? "").trim()] as const)
-                  .filter(([key, value]) => {
-                    const field = section.fields.find((f) => f.key === key)
-                    return value !== field?.fallback
-                  }),
-              ),
-            })
-            setSaved(true)
-          } catch (err) {
-            setError(errorText(err))
-            setBusy(false)
-          }
-        }}
+    <div className="space-y-6">
+      <Link
+        to="/admin/email-builder"
+        className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-paper"
       >
-        <div className="space-y-2">
-          <Heading className="text-4xl md:text-5xl">{section.email}</Heading>
-          <p className="text-sm text-muted">
-            {section.about} Use {"{movie}"} for the movie's name. Clear a field to go back to the
-            original text.
-          </p>
-        </div>
-        <div className="space-y-5">
-          {section.fields.map((f) => {
-            const props = {
-              value: text[f.key] ?? "",
-              placeholder: f.fallback,
-              maxLength: 1000,
-              onChange: (e: { target: { value: string } }) => {
-                setSaved(false)
-                setText({ ...text, [f.key]: e.target.value })
-              },
+        <ArrowLeft size={14} aria-hidden="true" /> Email builder
+      </Link>
+      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_330px]">
+        <form
+          className="max-w-4xl space-y-8"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            setBusy(true)
+            setError(null)
+            setSaved(false)
+            try {
+              await save({
+                email: section.id,
+                text: Object.fromEntries(
+                  section.fields
+                    .map((f) => [f.key, (text[f.key] ?? "").trim()] as const)
+                    .filter(([key, value]) => {
+                      const field = section.fields.find((f) => f.key === key)
+                      return value !== field?.fallback
+                    }),
+                ),
+              })
+              setSaved(true)
+            } catch (err) {
+              setError(errorText(err))
+              setBusy(false)
             }
-            return (
-              <Field key={f.key} label={f.label}>
-                {f.long ? <Textarea rows={3} {...props} /> : <Input {...props} />}
-              </Field>
-            )
-          })}
-        </div>
-        {error && <Alert>{error}</Alert>}
-        <div className="flex items-center gap-4">
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save"}
-          </Button>
-          {saved && (
-            <p role="status" className="text-sm text-muted">
-              Saved. New emails will use this text.
+          }}
+        >
+          <div className="space-y-2">
+            <Heading className="text-4xl md:text-5xl">{section.email}</Heading>
+            <p className="text-sm text-muted">
+              {section.about} Use {"{movie}"} for the movie's name. Clear a field to go back to the
+              original text.
             </p>
+          </div>
+          <div className="space-y-5">
+            {section.fields.map((f) => {
+              const props = {
+                value: text[f.key] ?? "",
+                placeholder: f.fallback,
+                maxLength: 1000,
+                onChange: (e: { target: { value: string } }) => {
+                  setSaved(false)
+                  setText({ ...text, [f.key]: e.target.value })
+                },
+              }
+              return (
+                <Field key={f.key} label={f.label}>
+                  {f.long ? <Textarea rows={3} {...props} /> : <Input {...props} />}
+                </Field>
+              )
+            })}
+          </div>
+          {error && <Alert>{error}</Alert>}
+          <div className="flex items-center gap-4">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+            {saved && (
+              <p role="status" className="text-sm text-muted">
+                Saved. New emails will use this text.
+              </p>
+            )}
+          </div>
+        </form>
+        <Preview
+          id={section.id as EmailId}
+          name={section.email}
+          text={Object.fromEntries(
+            section.fields.map((f) => [f.key, text[f.key]?.trim() || f.fallback]),
           )}
-        </div>
-      </form>
-      <Preview
-        id={section.id as EmailId}
-        name={section.email}
-        text={Object.fromEntries(
-          section.fields.map((f) => [f.key, text[f.key]?.trim() || f.fallback]),
-        )}
-      />
+        />
+      </div>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc } from "../../../convex/_generated/dataModel"
+import { ask } from "../../components/ask.tsx"
 import {
   ColorField,
   PromotionActive,
@@ -106,8 +107,8 @@ function AnnouncementForm({ bar }: { bar: Doc<"announcementBars"> | null }) {
         error={error}
         remove={
           bar
-            ? () => {
-                if (confirm("Delete this announcement bar?"))
+            ? async () => {
+                if (await ask("Delete this announcement bar?"))
                   void submit(() => remove({ id: bar._id }))
               }
             : undefined

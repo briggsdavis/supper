@@ -2,6 +2,7 @@ import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
+import { rememberPromo } from "./analytics"
 import { requireAdmin } from "./lib"
 import { vAnnouncementFields, vPopupFields } from "./schema"
 
@@ -97,9 +98,10 @@ export const saveAnnouncement = mutation({
         await ctx.db.patch("announcementBars", current._id, { active: false })
       }
     }
-    if (!id) return await ctx.db.insert("announcementBars", value)
-    await ctx.db.replace("announcementBars", id, value)
-    return id
+    const saved = id ?? (await ctx.db.insert("announcementBars", value))
+    if (id) await ctx.db.replace("announcementBars", id, value)
+    await rememberPromo(ctx, "bar", saved, value.text)
+    return saved
   },
 })
 
@@ -108,6 +110,8 @@ export const removeAnnouncement = mutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx)
+    const bar = await ctx.db.get("announcementBars", id)
+    if (bar) await rememberPromo(ctx, "bar", id, bar.text)
     await ctx.db.delete("announcementBars", id)
     return null
   },
@@ -181,8 +185,13 @@ export const savePopup = mutation({
       if (current && current._id !== id)
         await ctx.db.patch("popups", current._id, { active: false })
     }
-    if (!id) return await ctx.db.insert("popups", value)
+    if (!id) {
+      const created = await ctx.db.insert("popups", value)
+      await rememberPromo(ctx, "popup", created, value.title)
+      return created
+    }
     await ctx.db.replace("popups", id, value)
+    await rememberPromo(ctx, "popup", id, value.title)
     if (old?.imageId && old.imageId !== imageId) await ctx.storage.delete(old.imageId)
     return id
   },
@@ -194,6 +203,7 @@ export const removePopup = mutation({
   handler: async (ctx, { id }) => {
     await requireAdmin(ctx)
     const popup = await ctx.db.get("popups", id)
+    if (popup) await rememberPromo(ctx, "popup", id, popup.title)
     if (popup?.imageId) await ctx.storage.delete(popup.imageId)
     await ctx.db.delete("popups", id)
     return null

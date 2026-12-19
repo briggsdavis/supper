@@ -2,6 +2,7 @@ import { X } from "@phosphor-icons/react"
 import { useMutation } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -70,6 +71,27 @@ function afterIntro(then: () => void) {
 
 const SITE_BLACK = "#050505"
 
+// Counts a view, click or close for Marketing analytics. Views count once per visit.
+function useTrackPromo(kind: "popup" | "bar", id: string | undefined) {
+  const track = useMutation(api.analytics.trackPromo)
+  return useCallback(
+    (event: "view" | "click" | "close") => {
+      if (!id) return
+      if (event === "view") {
+        const key = `supper:promo-seen:${id}`
+        try {
+          if (sessionStorage.getItem(key)) return
+          sessionStorage.setItem(key, "1")
+        } catch {
+          // Count it anyway when storage is unavailable.
+        }
+      }
+      track({ kind, id, event }).catch(() => {})
+    },
+    [track, kind, id],
+  )
+}
+
 function readableText(hex: string) {
   const channels = (hex.match(/[\da-f]{2}/gi) ?? []).map((pair) => {
     const channel = Number.parseInt(pair, 16) / 255
@@ -115,6 +137,10 @@ export function AnnouncementBar({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [shown, setShown] = useState(false)
+  const track = useTrackPromo("bar", bar._id)
+  useEffect(() => {
+    if (shown) track("view")
+  }, [shown, track])
 
   // Drop in once the first-visit hero intro (html.supper-intro) has finished.
   useEffect(() => {
@@ -162,6 +188,7 @@ export function AnnouncementBar({
           {bar.link ? (
             <PromotionLink
               href={bar.link}
+              onClick={() => track("click")}
               className="block px-4 py-2.5 wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               {bar.text}
@@ -201,6 +228,8 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
   const descriptionId = useId()
   const [closing, setClosing] = useState(false)
   const backdropPress = useRef(false)
+  const track = useTrackPromo("popup", popup._id)
+  const acted = useRef(false)
   const imageUrl = popup.layout !== "none" ? popup.imageUrl : null
 
   useEffect(() => {
@@ -209,13 +238,14 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
     const previousOverflow = document.body.style.overflow
     dialog.showModal()
     markPopupShown()
+    track("view")
     closeButton.current?.focus({ preventScroll: true })
     document.body.style.overflow = "hidden"
     return () => {
       dialog.close()
       document.body.style.overflow = previousOverflow
     }
-  }, [])
+  }, [track])
 
   useEffect(() => {
     if (!closing) return
@@ -225,6 +255,7 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
   }, [closing, onClose])
 
   function dismiss() {
+    if (!acted.current) track("close")
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onClose()
     else setClosing(true)
   }
@@ -260,6 +291,10 @@ function PopupDialog({ popup, onClose }: { popup: Popup; onClose: () => void }) 
       <PopupContent
         popup={popup}
         onDismiss={dismiss}
+        onAction={() => {
+          acted.current = true
+          track("click")
+        }}
         closeRef={closeButton}
         titleId={titleId}
         descriptionId={descriptionId}
@@ -274,12 +309,15 @@ type ButtonLook = { tint?: string; style?: CSSProperties }
 export function PopupContent({
   popup,
   onDismiss,
+  onAction,
   closeRef,
   titleId,
   descriptionId,
 }: {
   popup: PopupLook
   onDismiss?: () => void
+  // The popup's own button was used (before it closes).
+  onAction?: () => void
   closeRef?: React.Ref<HTMLButtonElement>
   titleId?: string
   descriptionId?: string
@@ -342,7 +380,10 @@ export function PopupContent({
                 href={popup.button.link}
                 className={`${pill} min-h-16 px-10 text-sm`}
                 style={button.style}
-                onClick={onDismiss}
+                onClick={() => {
+                  onAction?.()
+                  onDismiss?.()
+                }}
               >
                 <PillFace tint={button.tint}>{popup.button.text}</PillFace>
               </PromotionLink>

@@ -6,6 +6,7 @@ import type { Id } from "../../convex/_generated/dataModel"
 import { MAX_MEDIA_PER_TITLE, MEDIA_LIMITS, mediaProblem } from "../../convex/limits.ts"
 import { shrinkImage } from "../image.ts"
 import { errorText } from "../lib.ts"
+import { ask } from "./ask.tsx"
 import { Alert, Field, Input } from "./ui.tsx"
 
 type Item = { _id: Id<"titleMedia">; kind: "image" | "video"; url: string }
@@ -120,7 +121,7 @@ export default function MediaGalleryAdmin({
                   type="button"
                   aria-label="Delete"
                   onClick={act(async () => {
-                    if (confirm("Delete this item?")) await remove({ id: item._id })
+                    if (await ask("Delete this item?")) await remove({ id: item._id })
                   })}
                   className="p-1 text-red-300"
                 >

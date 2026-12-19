@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server"
 import { useState } from "react"
 import { api } from "../../../convex/_generated/api"
 import { MASTER_EMAILS } from "../../../convex/masters.ts"
+import { ask } from "../../components/ask.tsx"
 import { Alert, Button, Empty, Field, Input, Loading, Select } from "../../components/ui.tsx"
 import { errorText } from "../../lib.ts"
 
@@ -237,9 +238,9 @@ function MemberRow({ member }: { member: Member }) {
             className="ml-auto"
             onClick={async () => {
               if (
-                !confirm(
+                !(await ask(
                   `Remove ${member.name || member.email} from the team? They'll be signed out.`,
-                )
+                ))
               )
                 return
               try {

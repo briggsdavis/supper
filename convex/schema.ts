@@ -92,6 +92,14 @@ export default defineSchema({
     ...vPopupFields,
     imageId: v.optional(v.id("_storage")),
   }).index("by_active", ["active"]),
+  // Every pop-up and announcement bar that was ever saved or shown, kept after it's deleted so
+  // its numbers stay in Marketing analytics. `removed`: taken out of analytics by an admin.
+  promoHistory: defineTable({
+    kind: v.union(v.literal("popup"), v.literal("bar")),
+    promoId: v.string(),
+    title: v.string(),
+    removed: v.optional(v.boolean()),
+  }).index("by_promoId", ["promoId"]),
   popupSignups: defineTable({
     popupId: v.optional(v.id("popups")),
     popupTitle: v.string(),
@@ -240,6 +248,8 @@ export default defineSchema({
       v.literal("page"),
       v.literal("referrer"),
       v.literal("device"),
+      // Pop-ups and announcement bars: key is "<popup|bar>:<id>:<view|click|close>".
+      v.literal("promo"),
     ),
     key: v.string(),
     count: v.number(),

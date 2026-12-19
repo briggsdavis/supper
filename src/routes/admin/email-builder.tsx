@@ -3,6 +3,7 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
+import { ask } from "../../components/ask.tsx"
 import { Alert, Button, Heading, Loading, Select } from "../../components/ui.tsx"
 import { errorText } from "../../lib.ts"
 
@@ -99,12 +100,12 @@ export default function EmailBuilderList() {
                   <Select
                     aria-label={`Role for ${d.name}`}
                     value={d.role ?? ""}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const role = e.target.value || null
                       const taken = data.designs.find((o) => o.role === role && o._id !== d._id)
                       if (
                         taken &&
-                        !confirm(`"${taken.name}" has this role now. Move it to "${d.name}"?`)
+                        !(await ask(`"${taken.name}" has this role now. Move it to "${d.name}"?`))
                       )
                         return
                       void run(() => setRole({ id: d._id as Id<"emailDesigns">, role }))
@@ -144,11 +145,12 @@ export default function EmailBuilderList() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          !confirm(
+                          !(await ask(
                             `Are you sure you want to delete "${d.name}"? This can't be undone.${d.role ? ` The built-in ${d.roleName} email will be sent again.` : ""}`,
-                          )
+                            "Delete",
+                          ))
                         )
                           return
                         void run(() => remove({ id: d._id as Id<"emailDesigns"> }))

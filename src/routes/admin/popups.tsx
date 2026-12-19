@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
+import { ask } from "../../components/ask.tsx"
 import {
   PromotionActive,
   PromotionFormActions,
@@ -355,8 +356,8 @@ function PopupForm({ popup }: { popup: Popup | null }) {
           error={error}
           remove={
             popup
-              ? () => {
-                  if (confirm("Delete this popup?")) void submit(() => remove({ id: popup._id }))
+              ? async () => {
+                  if (await ask("Delete this popup?")) void submit(() => remove({ id: popup._id }))
                 }
               : undefined
           }

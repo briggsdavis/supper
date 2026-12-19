@@ -112,7 +112,7 @@ export const dashboard = query({
       else if (r.metric === "visitors") point.visitors += r.count
       else if (r.metric === "page") add(pages, r.key, r.count)
       else if (r.metric === "referrer") add(referrers, r.key, r.count)
-      else add(devices, r.key, r.count)
+      else if (r.metric === "device") add(devices, r.key, r.count)
     }
 
     const orders = (
@@ -314,5 +314,163 @@ export const orders = query({
         }
       }),
     )
+  },
+})
+
+// ---- Marketing: pop-ups and announcement bars ----
+
+type PromoKind = "popup" | "bar"
+const vPromoKind = v.union(v.literal("popup"), v.literal("bar"))
+
+// Keeps a pop-up's or bar's name on file so its numbers outlive it.
+export async function rememberPromo(
+  ctx: MutationCtx,
+  kind: PromoKind,
+  promoId: string,
+  title: string,
+) {
+  const row = await ctx.db
+    .query("promoHistory")
+    .withIndex("by_promoId", (q) => q.eq("promoId", promoId))
+    .unique()
+  if (!row) await ctx.db.insert("promoHistory", { kind, promoId, title })
+  else if (row.title !== title && !row.removed)
+    await ctx.db.patch("promoHistory", row._id, { title })
+}
+
+async function livePromo(ctx: QueryCtx, kind: PromoKind, id: string) {
+  if (kind === "popup") {
+    const key = ctx.db.normalizeId("popups", id)
+    const doc = key && (await ctx.db.get("popups", key))
+    return doc ? { title: doc.title, active: doc.active } : null
+  }
+  const key = ctx.db.normalizeId("announcementBars", id)
+  const doc = key && (await ctx.db.get("announcementBars", key))
+  return doc ? { title: doc.text, active: doc.active } : null
+}
+
+// A visitor saw, clicked or closed the live pop-up or bar. The browser sends each view once
+// per visit.
+export const trackPromo = mutation({
+  args: {
+    kind: vPromoKind,
+    id: v.string(),
+    event: v.union(v.literal("view"), v.literal("click"), v.literal("close")),
+  },
+  returns: v.null(),
+  handler: async (ctx, { kind, id, event }) => {
+    const live = await livePromo(ctx, kind, id)
+    if (!live?.active) return null
+    await bump(ctx, dayOf(Date.now()), "promo", `${kind}:${id}:${event}`)
+    await rememberPromo(ctx, kind, id, live.title)
+    return null
+  },
+})
+
+export const marketing = query({
+  args: { days: v.number() },
+  handler: async (ctx, args) => {
+    await requireSuper(ctx)
+    if (![7, 30, 90, 365].includes(args.days)) throw new ConvexError("Pick a range.")
+    const from = daysBack(args.days)[0]
+    const fromTs = Date.now() - args.days * DAY
+
+    type Row = {
+      kind: PromoKind
+      id: string
+      title: string
+      live: boolean
+      active: boolean
+      views: number
+      clicks: number
+      closes: number
+      signups: number
+    }
+    const rows = new Map<string, Row>()
+    const row = (kind: PromoKind, id: string, title = "") => {
+      let r = rows.get(id)
+      if (!r) {
+        r = {
+          kind,
+          id,
+          title,
+          live: false,
+          active: false,
+          views: 0,
+          clicks: 0,
+          closes: 0,
+          signups: 0,
+        }
+        rows.set(id, r)
+      }
+      if (!r.title && title) r.title = title
+      return r
+    }
+
+    const removed = new Set<string>()
+    for (const h of await ctx.db.query("promoHistory").take(2000)) {
+      if (h.removed) removed.add(h.promoId)
+      else row(h.kind, h.promoId, h.title)
+    }
+    for (const p of await ctx.db.query("popups").take(500)) {
+      Object.assign(row("popup", p._id, p.title), { title: p.title, live: true, active: p.active })
+    }
+    for (const b of await ctx.db.query("announcementBars").take(500)) {
+      Object.assign(row("bar", b._id, b.text), { title: b.text, live: true, active: b.active })
+    }
+
+    const promoRows = await ctx.db
+      .query("analyticsDaily")
+      .withIndex("by_day_and_metric_and_key", (q) => q.gte("day", from))
+      .take(20000)
+    for (const r of promoRows) {
+      if (r.metric !== "promo") continue
+      const [kind, id, event] = r.key.split(":") as [PromoKind, string, string]
+      const target = row(kind, id)
+      if (event === "view") target.views += r.count
+      else if (event === "click") target.clicks += r.count
+      else if (event === "close") target.closes += r.count
+    }
+
+    // Signups were kept from the start, so older and deleted pop-ups show them too.
+    let newsletter = 0
+    const signups = await ctx.db
+      .query("popupSignups")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", fromTs))
+      .take(20000)
+    for (const s of signups) {
+      if (!s.popupId) newsletter++
+      else row("popup", s.popupId, s.popupTitle).signups++
+    }
+
+    const list = [...rows.values()].filter((r) => !removed.has(r.id))
+    const score = (r: Row) => r.signups * 1000 + r.clicks * 10 + r.views
+    const sorted = (kind: PromoKind) =>
+      list
+        .filter((r) => r.kind === kind)
+        .sort((a, b) => score(b) - score(a))
+        .map((r) => ({
+          ...r,
+          title: r.title || (kind === "popup" ? "Untitled pop-up" : "Untitled bar"),
+        }))
+    return { popups: sorted("popup"), bars: sorted("bar"), newsletter }
+  },
+})
+
+// Takes a deleted pop-up or bar out of Marketing analytics for good.
+export const forgetPromo = mutation({
+  args: { kind: vPromoKind, id: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { kind, id }) => {
+    await requireSuper(ctx)
+    if (await livePromo(ctx, kind, id))
+      throw new ConvexError("Delete it first. Its numbers can be removed once it's gone.")
+    const row = await ctx.db
+      .query("promoHistory")
+      .withIndex("by_promoId", (q) => q.eq("promoId", id))
+      .unique()
+    if (row) await ctx.db.patch("promoHistory", row._id, { removed: true })
+    else await ctx.db.insert("promoHistory", { kind, promoId: id, title: "", removed: true })
+    return null
   },
 })

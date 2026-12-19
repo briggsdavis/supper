@@ -40,6 +40,7 @@ import {
   type ItemKind,
   type Section,
 } from "../../../convex/emailDesign.ts"
+import { ask } from "../../components/ask.tsx"
 import {
   Alert,
   Button,
@@ -714,10 +715,10 @@ function Editor({ design }: { design: Design }) {
                 )
                 setSelected({ section: copy.id })
               }}
-              onDelete={() => {
+              onDelete={async () => {
                 if (
                   section.layers.length &&
-                  !confirm(`Delete this section and the ${section.layers.length} items in it?`)
+                  !(await ask(`Delete this section and the ${section.layers.length} items in it?`))
                 )
                   return
                 setSections((list) => list.filter((s) => s.id !== section.id))

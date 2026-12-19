@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import { cleanCategories } from "../../../convex/categories.ts"
+import { ask } from "../../components/ask.tsx"
 import { CategoryMultiSelect } from "../../components/category-select.tsx"
 import MediaGalleryAdmin from "../../components/media-gallery-admin.tsx"
 import {
@@ -152,7 +153,7 @@ function Form({ title }: { title: Title | null }) {
               type="button"
               variant="danger"
               onClick={async () => {
-                if (!confirm("Delete this movie and its recipes?")) return
+                if (!(await ask("Delete this movie and its recipes?"))) return
                 try {
                   await remove({ id: title._id })
                   navigate("/admin/movies")

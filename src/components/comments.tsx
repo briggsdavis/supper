@@ -4,6 +4,7 @@ import { useLocation } from "react-router"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 import { errorText } from "../lib.ts"
+import { ask } from "./ask.tsx"
 import { useMe } from "./auth.tsx"
 import { Alert, Button, ButtonLink, Textarea } from "./ui.tsx"
 
@@ -74,7 +75,9 @@ export default function Comments({ titleId }: { titleId: Id<"titles"> }) {
                 </p>
                 {c.canDelete && (
                   <button
-                    onClick={() => confirm("Delete this comment?") && remove({ id: c._id })}
+                    onClick={async () =>
+                      (await ask("Delete this comment?")) && remove({ id: c._id })
+                    }
                     className="text-sm text-neutral-500 hover:text-red-300"
                   >
                     Delete

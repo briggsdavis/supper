@@ -1,6 +1,8 @@
-import { useQuery } from "convex/react"
+import { useMutation, useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
 import { useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
+import { ask } from "../../components/ask.tsx"
 import {
   BarChart,
   Card,
@@ -25,6 +27,7 @@ export default function AdminAnalytics() {
   const access = useQuery(api.access.me)
   const isSuper = access?.role === "master" || access?.role === "super"
   const data = useQuery(api.analytics.dashboard, isSuper ? { days } : "skip")
+  const marketing = useQuery(api.analytics.marketing, isSuper ? { days } : "skip")
   if (access === undefined) return <Loading />
   if (!isSuper) return <Empty>Analytics are for super admins.</Empty>
 
@@ -158,8 +161,109 @@ export default function AdminAnalytics() {
               </Card>
             </div>
           </section>
+
+          <section>
+            <h2 className="mb-4 text-lg font-semibold text-paper">Marketing</h2>
+            {marketing === undefined ? <Loading /> : <Marketing data={marketing} />}
+          </section>
         </div>
       )}
+    </div>
+  )
+}
+
+type MarketingData = FunctionReturnType<typeof api.analytics.marketing>
+type PromoRow = MarketingData["popups"][number]
+
+const sum = (rows: PromoRow[], key: "views" | "clicks" | "signups") =>
+  rows.reduce((n, r) => n + r[key], 0)
+const rate = (part: number, whole: number) => (whole ? percent(part / whole) : "–")
+
+function Marketing({ data }: { data: MarketingData }) {
+  const popupViews = sum(data.popups, "views")
+  const signups = sum(data.popups, "signups")
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <StatTile label="Pop-up views" value={popupViews} />
+      <StatTile
+        label="Pop-up signups"
+        value={signups}
+        detail={popupViews ? `${rate(signups, popupViews)} of views` : undefined}
+      />
+      <StatTile label="Bar clicks" value={sum(data.bars, "clicks")} />
+      <StatTile label="Newsletter signups" value={data.newsletter} detail="From the footer" />
+      <Card title="Pop-ups, best first" className="md:col-span-2 xl:col-span-4">
+        <PromoTable rows={data.popups} kind="popup" />
+      </Card>
+      <Card title="Announcement bars, best first" className="md:col-span-2 xl:col-span-4">
+        <PromoTable rows={data.bars} kind="bar" />
+      </Card>
+    </div>
+  )
+}
+
+function PromoTable({ rows, kind }: { rows: PromoRow[]; kind: "popup" | "bar" }) {
+  const forget = useMutation(api.analytics.forgetPromo)
+  if (rows.length === 0)
+    return <p className="text-sm text-muted">No {kind === "popup" ? "pop-ups" : "bars"} yet.</p>
+  const popup = kind === "popup"
+  const head = "px-3 py-2 text-left text-xs font-normal text-muted"
+  const cell = "px-3 py-2.5 tabular-nums"
+  return (
+    <div className="-mx-3 overflow-x-auto">
+      <table className="w-full min-w-[40rem] text-sm text-paper">
+        <thead>
+          <tr className="border-b border-line">
+            <th className={head}>{popup ? "Pop-up" : "Bar"}</th>
+            <th className={head}>Views</th>
+            <th className={head}>Clicks</th>
+            <th className={head}>Click rate</th>
+            {popup && <th className={head}>Closed</th>}
+            {popup && <th className={head}>Signups</th>}
+            {popup && <th className={head}>Signup rate</th>}
+            <th className={head}>
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-b border-line/60 last:border-0">
+              <td className="max-w-72 px-3 py-2.5">
+                <p className="truncate">{r.title}</p>
+                <p className="text-xs text-muted">
+                  {!r.live ? "Deleted" : r.active ? "Showing now" : "Not showing"}
+                </p>
+              </td>
+              <td className={cell}>{r.views.toLocaleString("en-US")}</td>
+              <td className={cell}>{r.clicks.toLocaleString("en-US")}</td>
+              <td className={cell}>{rate(r.clicks, r.views)}</td>
+              {popup && <td className={cell}>{r.closes.toLocaleString("en-US")}</td>}
+              {popup && <td className={cell}>{r.signups.toLocaleString("en-US")}</td>}
+              {popup && <td className={cell}>{rate(r.signups, r.views)}</td>}
+              <td className="px-3 py-2.5 text-right">
+                {!r.live && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (
+                        await ask(
+                          `Delete the numbers for "${r.title}"? They'll be gone from analytics for good.`,
+                          "Delete",
+                        )
+                      )
+                        await forget({ kind, id: r.id })
+                    }}
+                    className="text-xs text-neutral-400 hover:text-red-300"
+                  >
+                    Delete data
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
 import { cleanCategories } from "../../../convex/categories.ts"
 import { CHILD_TICKET_ID, CHILD_TICKET_NAME, ticketTypesOf } from "../../../convex/tickets.ts"
+import { ask } from "../../components/ask.tsx"
 import { CategoryMultiSelect } from "../../components/category-select.tsx"
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
 import { errorText, fromZonedInput, toZonedInput } from "../../lib.ts"
@@ -519,7 +520,7 @@ function Form({ event, titles }: { event: AdminEvent | null; titles: Doc<"titles
               type="button"
               variant="danger"
               onClick={async () => {
-                if (!confirm("Delete this experience?")) return
+                if (!(await ask("Delete this experience?"))) return
                 try {
                   await remove({ id: event._id })
                   navigate("/admin/experiences")

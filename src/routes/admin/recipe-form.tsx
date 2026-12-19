@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Doc, Id } from "../../../convex/_generated/dataModel"
+import { ask } from "../../components/ask.tsx"
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from "../../components/ui.tsx"
 import { shrinkImage } from "../../image.ts"
 import { errorText, recipeImage } from "../../lib.ts"
@@ -242,7 +243,7 @@ function Form({
             type="button"
             variant="danger"
             onClick={async () => {
-              if (!confirm("Delete this recipe?")) return
+              if (!(await ask("Delete this recipe?"))) return
               await remove({ id: recipe._id })
               back()
             }}

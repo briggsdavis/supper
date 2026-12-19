@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import { linesSummary } from "../../../convex/tickets.ts"
+import { ask } from "../../components/ask.tsx"
 import { Alert, Button, Empty, Input, Loading, Select } from "../../components/ui.tsx"
 import { errorText, escapeHtml as esc, longDate, printHtml, shortDate } from "../../lib.ts"
 import EventStats from "./event-stats.tsx"
@@ -324,9 +325,9 @@ function Waitlist({
             disabled={busy || list.length === 0}
             onClick={async () => {
               if (
-                !confirm(
+                !(await ask(
                   `Email all ${list.length} on the waitlist that seats are open? First to book gets them.`,
-                )
+                ))
               )
                 return
               setBusy(true)
@@ -367,7 +368,7 @@ function Waitlist({
             variant="ghost"
             disabled={busy || list.length === 0 || !encoreId}
             onClick={async () => {
-              if (!confirm(`Email all ${list.length} on the waitlist about the encore?`)) return
+              if (!(await ask(`Email all ${list.length} on the waitlist about the encore?`))) return
               setBusy(true)
               setError(null)
               try {
