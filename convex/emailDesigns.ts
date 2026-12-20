@@ -11,6 +11,7 @@ import {
   type Section,
 } from "./emailDesign"
 import { EMAIL_FIELDS, type EmailId } from "./emailFields"
+import { LAYOUTS } from "./emailLayouts"
 import { requireAdmin } from "./lib"
 
 const ROLES = EMAIL_FIELDS.map((e) => e.id) as string[]
@@ -68,21 +69,26 @@ export const get = query({
       subject: design.subject,
       background: design.background,
       sections,
+      layout: design.layout ?? null,
       imageUrls,
     }
   },
 })
 
+// A blank email for the builder, or a copy of a ready-made layout.
 export const create = mutation({
-  args: {},
+  args: { layout: v.optional(v.string()) },
   returns: v.id("emailDesigns"),
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     await requireAdmin(ctx)
+    const layout = args.layout ? LAYOUTS.find((l) => l.id === args.layout) : undefined
+    if (args.layout && !layout) throw new ConvexError("Unknown layout.")
     return await ctx.db.insert("emailDesigns", {
-      name: "Untitled email",
+      name: layout ? `${layout.name} email` : "Untitled email",
       subject: "",
-      background: BLANK,
-      sections: [],
+      background: layout?.background ?? BLANK,
+      sections: layout?.sections() ?? [],
+      layout: layout?.id,
     })
   },
 })
@@ -94,6 +100,8 @@ export const save = mutation({
     subject: v.string(),
     background: vBackground,
     sections: v.array(vSection),
+    // Null: opens in the builder from now on.
+    layout: v.optional(v.union(v.string(), v.null())),
   },
   returns: v.null(),
   handler: async (ctx, { id, ...fields }) => {
@@ -108,8 +116,10 @@ export const save = mutation({
     for (const l of layers)
       if (l.kind === "text" && l.text.length > 5000)
         throw new ConvexError("Keep each text layer under 5,000 characters.")
+    const { layout, ...rest } = fields
     await ctx.db.patch("emailDesigns", id, {
-      ...fields,
+      ...rest,
+      ...(layout !== undefined && { layout: layout ?? undefined }),
       blocks: undefined,
       name,
       subject: fields.subject.trim(),
@@ -141,6 +151,7 @@ export const duplicate = mutation({
       subject: design.subject,
       background: design.background,
       sections: sectionsOf(design),
+      layout: design.layout,
     })
   },
 })
@@ -172,8 +183,13 @@ export const setRole = mutation({
   },
 })
 
+// Every photo a design shows, with the plain copies too (the editor needs both).
 const imageIds = (sections: Section[]) =>
-  sections.flatMap((sec) => sec.layers.map((l) => (l.kind === "image" ? l.imageId : undefined)))
+  sections.flatMap((sec) => [
+    sec.imageId,
+    sec.bakedId,
+    ...sec.layers.flatMap((l) => (l.kind === "image" ? [l.imageId, l.bakedId] : [])),
+  ])
 
 // When a designed email holds a role, the sending code uses it in place of the built-in one.
 export async function designedEmail(

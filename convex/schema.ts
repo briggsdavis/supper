@@ -86,6 +86,8 @@ export default defineSchema({
     // Older designs; new ones use `sections`.
     blocks: v.optional(v.array(vBlock)),
     sections: v.optional(v.array(vSection)),
+    // Made from a ready-made layout: opens in the fill-in form instead of the builder.
+    layout: v.optional(v.string()),
     role: v.optional(v.string()),
   }).index("by_role", ["role"]),
   popups: defineTable({

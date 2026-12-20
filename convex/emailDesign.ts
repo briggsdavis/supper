@@ -81,7 +81,28 @@ const fill = (text: string, movie: string) => text.replaceAll("{movie}", movie)
 // The email is a stack of sections; each holds items (text, images, buttons) top to bottom.
 // Gradients and fill images came from an earlier version: still accepted, never shown.
 
-const vLayerBase = { id: v.string(), name: v.string(), hidden: v.boolean() }
+// A straight fade drawn over a photo, from one point to another (each 0–1 across and down
+// the photo). Saved into a copy of the photo (bakedId), so email apps only see one image.
+export const vGradient = v.object({
+  id: v.string(),
+  from: v.string(),
+  fromAlpha: v.number(),
+  to: v.string(),
+  toAlpha: v.number(),
+  x1: v.number(),
+  y1: v.number(),
+  x2: v.number(),
+  y2: v.number(),
+})
+export type Gradient = Infer<typeof vGradient>
+
+// Which column of the section an item sits in (0 is the first).
+const vLayerBase = {
+  id: v.string(),
+  name: v.string(),
+  hidden: v.boolean(),
+  col: v.optional(v.number()),
+}
 
 export const vLayer = v.union(
   v.object({
@@ -104,6 +125,9 @@ export const vLayer = v.union(
     ratio: v.optional(v.number()),
     // Edge to edge: ignores the section's side margins.
     bleed: v.optional(v.boolean()),
+    gradients: v.optional(v.array(vGradient)),
+    // The photo with its gradients (and shape) drawn in; sent in place of imageId.
+    bakedId: v.optional(v.id("_storage")),
     align: vAlign,
     href: v.string(),
     space: v.number(),
@@ -113,6 +137,10 @@ export const vLayer = v.union(
     kind: v.literal("button"),
     label: v.string(),
     href: v.string(),
+    // A second button beside the first.
+    second: v.optional(v.object({ label: v.string(), href: v.string() })),
+    fill: v.optional(v.string()),
+    ink: v.optional(v.string()),
     align: vAlign,
     space: v.number(),
   }),
@@ -136,6 +164,12 @@ export const vSection = v.object({
   height: v.number(),
   valign: v.union(v.literal("top"), v.literal("middle"), v.literal("bottom")),
   padding: v.number(),
+  // A photo behind the section's content (text and buttons sit on top of it).
+  imageId: v.optional(v.id("_storage")),
+  gradients: v.optional(v.array(vGradient)),
+  bakedId: v.optional(v.id("_storage")),
+  // Side-by-side columns (1–3). They stack on phones.
+  columns: v.optional(v.number()),
   layers: v.array(vLayer),
 })
 
@@ -150,13 +184,34 @@ export const itemsOf = (s: Section) =>
 
 export const SIDE = 32
 export const PHONE_SIDE = 20
+export const GAP = 24
 const WIDTH = 600
 
-// Pixel size of an image in the 600px email.
-export function imageBox(l: Extract<Item, { kind: "image" }>) {
-  const w = Math.round(((l.bleed ? WIDTH : WIDTH - 2 * SIDE) * l.width) / 100)
-  return { w, h: l.ratio ? Math.round(w * l.ratio) : 0 }
+export const columnsOf = (s: Section) => Math.min(3, Math.max(1, s.columns ?? 1))
+
+// Width of one column in the 600px email.
+export const columnWidth = (n: number) => Math.floor((WIDTH - 2 * SIDE - GAP * (n - 1)) / n)
+
+// The section's items by column, each column in layer order.
+export function columnItems(s: Section) {
+  const n = columnsOf(s)
+  const cols: Item[][] = Array.from({ length: n }, () => [])
+  for (const l of itemsOf(s)) cols[Math.min(n - 1, Math.max(0, l.col ?? 0))].push(l)
+  return cols
 }
+
+// Pixel size of an image in the 600px email (in a column, its share of the column).
+export function imageBox(l: Extract<Item, { kind: "image" }>, columns = 1) {
+  const full = columns > 1 ? columnWidth(columns) : l.bleed ? WIDTH : WIDTH - 2 * SIDE
+  const w = Math.round((full * l.width) / 100)
+  return { w, h: l.ratio && !l.bakedId ? Math.round(w * l.ratio) : 0 }
+}
+
+// The photo to show: the copy with gradients drawn in, when there is one.
+export const shownImage = (p: { imageId?: string; bakedId?: string }) => p.bakedId ?? p.imageId
+
+const BUTTON =
+  "display:inline-block;padding:14px 30px;border-radius:999px;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;"
 
 export function sectionsHtml(o: {
   subject: string
@@ -166,53 +221,88 @@ export function sectionsHtml(o: {
   movie: string
   link: string
   siteUrl: string
+  // Editor previews only: shown where an image hasn't been chosen yet.
+  placeholder?: string
 }) {
   const bgImage = o.imageUrl(o.background.imageId)
   const bg = color(o.background.color)
-  // Phones: the editor's phone view uses 20px side margins, and a shaped image keeps its
-  // shape as it narrows (its fixed height is for 600px wide).
+  // Phones: 20px side margins, columns stack, and a shaped image keeps its shape as it
+  // narrows (its fixed height is for 600px wide).
   const phoneCss = [
     `.ss-pad{padding-left:${PHONE_SIDE}px!important;padding-right:${PHONE_SIDE}px!important}`,
+    `.ss-col{display:block!important;max-width:100%!important;width:100%!important}`,
+    `.ss-gap{padding-top:24px!important;margin-left:0!important}`,
   ]
+  const item = (l: Item, columns: number) => {
+    // In a column the column holds the side margins.
+    const inCol = columns > 1
+    const pad = (bleed?: boolean) =>
+      `padding:${Math.max(0, l.space)}px ${bleed || inCol ? 0 : SIDE}px 0;`
+    const padClass = (bleed?: boolean) => (bleed || inCol ? "" : ' class="ss-pad"')
+    switch (l.kind) {
+      case "text":
+        return `<tr><td align="${l.align}"${padClass()} style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
+      case "image": {
+        const url = o.imageUrl(shownImage(l)) ?? (l.imageId ? null : (o.placeholder ?? null))
+        if (!url) return ""
+        const { w, h } = imageBox(l, columns)
+        const cls = `ss-img-${phoneCss.length}`
+        if (h) phoneCss.push(`.${cls}{height:auto!important;aspect-ratio:1/${l.ratio}}`)
+        const img = `<img src="${escape(url)}" alt="" class="${cls}" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
+        return `<tr><td align="${l.align}"${padClass(l.bleed)} style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
+      }
+      case "button": {
+        const style = `${BUTTON}background:${color(l.fill ?? "#f4efe6")};color:${color(l.ink ?? "#0a0a0a")};`
+        const one = (label: string, href: string) =>
+          `<a href="${escape(href || o.link)}" style="${style}">${escape(fill(label, o.movie))}</a>`
+        // Side by side, wrapping under each other when there isn't room.
+        const both = l.second
+          ? `${one(l.label, l.href)}<span style="display:inline-block;width:10px;height:10px;"></span>${one(l.second.label, l.second.href)}`
+          : one(l.label, l.href)
+        return `<tr><td align="${l.align}"${padClass()} style="${pad()}text-align:${l.align};">${both}</td></tr>`
+      }
+    }
+  }
   const rows = o.sections
     .filter((s) => !s.hidden)
     .map((sec) => {
-      const content = itemsOf(sec)
-        .map((l) => {
-          const pad = (bleed?: boolean) =>
-            `padding:${Math.max(0, l.space)}px ${bleed ? 0 : SIDE}px 0;`
-          const padClass = (bleed?: boolean) => (bleed ? "" : ' class="ss-pad"')
-          switch (l.kind) {
-            case "text":
-              return `<tr><td align="${l.align}"${padClass()} style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
-            case "image": {
-              const url = o.imageUrl(l.imageId)
-              if (!url) return ""
-              const { w, h } = imageBox(l)
-              const cls = `ss-img-${phoneCss.length}`
-              if (h) phoneCss.push(`.${cls}{height:auto!important;aspect-ratio:1/${l.ratio}}`)
-              const img = `<img src="${escape(url)}" alt="" class="${cls}" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
-              return `<tr><td align="${l.align}"${padClass(l.bleed)} style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
-            }
-            case "button":
-              return `<tr><td align="${l.align}"${padClass()} style="${pad()}"><a href="${escape(l.href || o.link)}" style="display:inline-block;padding:16px 36px;border-radius:999px;background:#f4efe6;color:#0a0a0a;font-family:'Fira Sans',Arial,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;">${escape(fill(l.label, o.movie))}</a></td></tr>`
-          }
-        })
-        .join("")
+      const n = columnsOf(sec)
+      const cols = columnItems(sec)
+      let content: string
+      if (n === 1) {
+        content = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cols[0].map((l) => item(l, 1)).join("")}</table>`
+      } else {
+        // Columns sit side by side and stack on phones. Outlook on Windows gets a table.
+        const w = columnWidth(n)
+        const parts = cols.map(
+          (list, i) =>
+            `${i ? `<!--[if mso]></td><td width="${w}" valign="top" style="padding-left:${GAP}px;"><![endif]-->` : ""}<div class="ss-col${i ? " ss-gap" : ""}" style="display:inline-block;width:100%;max-width:${w}px;vertical-align:top;${i ? `margin-left:${GAP}px;` : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list.map((l) => item(l, n)).join("")}</table></div>`,
+        )
+        content = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="ss-pad" style="padding:0 ${SIDE}px;font-size:0;"><!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="${w}" valign="top"><![endif]-->${parts.join("")}<!--[if mso]></td></tr></table><![endif]--></td></tr></table>`
+      }
       const secColor = sec.color ? color(sec.color) : ""
+      const photo = o.imageUrl(shownImage(sec))
       const h = Math.max(0, sec.height)
-      return `<tr><td valign="${sec.valign}"${h ? ` height="${h}"` : ""}${secColor ? ` bgcolor="${secColor}"` : ""} style="${secColor ? `background-color:${secColor};` : ""}${h ? `height:${h}px;` : ""}padding:${Math.max(0, sec.padding)}px 0;vertical-align:${sec.valign};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${content}</table>
-</td></tr>`
+      const pad = Math.max(0, sec.padding)
+      const cell = `${secColor ? ` bgcolor="${secColor}"` : ""}${photo ? ` background="${escape(photo)}"` : ""}`
+      const style = `${secColor ? `background-color:${secColor};` : ""}${photo ? `background-image:url('${escape(photo)}');background-size:cover;background-position:center;` : ""}${h ? `height:${h}px;` : ""}padding:${pad}px 0;vertical-align:${sec.valign};`
+      // Outlook on Windows ignores CSS backgrounds: it draws the photo from this instead.
+      const vml = photo
+        ? [
+            `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${WIDTH}px;${h ? `height:${h}px;` : ""}"><v:fill type="frame" src="${escape(photo)}" color="${secColor || bg}"/><v:textbox style="mso-fit-shape-to-text:true" inset="0,${pad}px,0,${pad}px"><![endif]-->`,
+            `<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`,
+          ]
+        : ["", ""]
+      return `<tr><td valign="${sec.valign}"${h ? ` height="${h}"` : ""}${cell} style="${style}">${vml[0]}${content}${vml[1]}</td></tr>`
     })
     .join("")
   const bgStyle = bgImage
     ? `background:${bg} url('${escape(bgImage)}') center top/cover no-repeat;background-color:${bg};`
     : `background:${bg};`
   return `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html xmlns:v="urn:schemas-microsoft-com:vml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(fill(o.subject, o.movie))}</title>
-<style>@media (max-width:600px){${phoneCss.join("")}}</style>
+<style>@media (max-width:599px){${phoneCss.join("")}}</style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Fira+Sans:wght@400;700;900&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${bg};">
@@ -229,12 +319,14 @@ ${rows}
 export function sectionsText(sections: Section[], movie: string, link: string) {
   return sections
     .filter((s) => !s.hidden)
-    .flatMap(itemsOf)
+    .flatMap((s) => columnItems(s).flat())
     .map((l) =>
       l.kind === "text"
         ? fill(l.text, movie)
         : l.kind === "button"
-          ? `${fill(l.label, movie)}: ${l.href || link}`
+          ? [l, ...(l.second ? [l.second] : [])]
+              .map((b) => `${fill(b.label, movie)}: ${b.href || link}`)
+              .join("\n")
           : "",
     )
     .filter(Boolean)

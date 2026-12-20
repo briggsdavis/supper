@@ -9,6 +9,8 @@ import {
   DesktopTower,
   DeviceMobile,
   DotsSixVertical,
+  Eye,
+  EyeSlash,
   Image as ImageIcon,
   Rows,
   TextT,
@@ -32,9 +34,13 @@ import { Link, useParams } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
 import {
+  columnItems,
+  columnsOf,
   FONT_NAMES,
+  GAP,
   itemsOf,
   sectionsHtml,
+  shownImage,
   type Background,
   type Item,
   type ItemKind,
@@ -53,12 +59,26 @@ import {
 } from "../../components/ui.tsx"
 import { errorText } from "../../lib.ts"
 import { useUploadImage } from "../../upload.ts"
+import {
+  ALIGNS,
+  ButtonFields,
+  ColorField,
+  ImagePicker,
+  named,
+  Range,
+  Segmented,
+  Toggle,
+} from "./email-controls.tsx"
+import { bakeMissing, PictureControls, unbaked } from "./email-gradients.tsx"
+import LayoutForm from "./email-layout-form.tsx"
 
-type Design = NonNullable<ReturnType<typeof useQuery<typeof api.emailDesigns.get>>>
+export type Design = NonNullable<ReturnType<typeof useQuery<typeof api.emailDesigns.get>>>
 type Doc = { name: string; subject: string; background: Background; sections: Section[] }
 type Selection = { section: string; item?: string } | null
 type NewKind = ItemKind | "section"
-type Target = { section: string | null; at: number }
+// Where a drop lands. Between sections: section null and an index. In a section: before an
+// item (null is the end of the column) in a column.
+type Target = { section: string | null; at: number; before?: string | null; col?: number }
 type ImageItem = Extract<Item, { kind: "image" }>
 
 // The email builder. The email is a stack of sections, each holding text, images and
@@ -69,6 +89,7 @@ export default function EmailEditor() {
   const design = useQuery(api.emailDesigns.get, { id })
   if (design === undefined) return <Loading />
   if (design === null) return <NotFound what="email" />
+  if (design.layout) return <LayoutForm key={design._id} design={design} />
   return <Editor key={design._id} design={design} />
 }
 
@@ -138,7 +159,16 @@ function newItem(kind: ItemKind): Item {
         space: 16,
       }
     case "button":
-      return { ...base, kind, label: "Get tickets", href: "", align: "center", space: 24 }
+      return {
+        ...base,
+        kind,
+        label: "Get tickets",
+        href: "",
+        fill: "#f4efe6",
+        ink: "#0a0a0a",
+        align: "center",
+        space: 24,
+      }
   }
 }
 
@@ -267,7 +297,12 @@ function Editor({ design }: { design: Design }) {
     )
 
   const section = sections.find((s) => s.id === selected?.section) ?? null
-  const item = (section && itemsOf(section).find((l) => l.id === selected?.item)) ?? null
+  const item =
+    (section?.layers.find((l) => l.id === selected?.item && l.kind !== "gradient") as
+      | Item
+      | undefined) ?? null
+  const addUrl = (key: string, url: string) => setUrls((u) => ({ ...u, [key]: url }))
+  const pics: Pics = { urls, upload, addUrl, onError: setError }
 
   // Adds a block. A section goes where it was dropped, or after the chosen one. An item
   // goes where it was dropped, after the chosen item, or at the end of the chosen (or last)
@@ -295,11 +330,14 @@ function Editor({ design }: { design: Design }) {
       return
     }
     editSection(into, (s) => {
-      const visible = itemsOf(s)
       let at: number
-      if (target && target.section === into) at = layerIndex(s, visible[target.at]?.id)
-      else if (item && s.id === section?.id) at = s.layers.indexOf(item) + 1
-      else at = s.layers.length
+      if (target && target.section === into) {
+        l.col = target.col ?? 0
+        at = layerIndex(s, target.before ?? undefined)
+      } else if (item && s.id === section?.id) {
+        l.col = item.col
+        at = s.layers.indexOf(item) + 1
+      } else at = s.layers.length
       return { ...s, layers: insertAt(s.layers, at, l) }
     })
     setSelected({ section: into, item: l.id })
@@ -321,15 +359,15 @@ function Editor({ design }: { design: Design }) {
       setSelected({ section: s.id, item: itemId })
       return
     }
-    const to = sections.find((s) => s.id === target.section)
-    const before = to && itemsOf(to)[target.at]?.id
+    const before = target.before ?? null
     if (before === itemId) return
+    const moved = moving.kind === "gradient" ? moving : { ...moving, col: target.col ?? 0 }
     setSections((list) =>
       list.map((s) => {
         const layers = s.layers.filter((l) => l.id !== itemId)
         if (s.id !== target.section) return { ...s, layers }
         const at = before ? layers.findIndex((l) => l.id === before) : layers.length
-        return { ...s, layers: insertAt(layers, at, moving) }
+        return { ...s, layers: insertAt(layers, at < 0 ? layers.length : at, moved) }
       }),
     )
     setSelected({ section: target.section, item: itemId })
@@ -356,12 +394,28 @@ function Editor({ design }: { design: Design }) {
       const id = all[i]?.dataset.section
       return { section: null, at: id ? sections.findIndex((s) => s.id === id) : sections.length }
     }
-    const items = [...el.querySelectorAll<HTMLElement>("[data-item]")]
-    const i = items.findIndex((c) => {
+    // The column under the pointer, or the nearest one across.
+    const cols = [...el.querySelectorAll<HTMLElement>("[data-col]")]
+    const col =
+      (e.target as HTMLElement).closest<HTMLElement>("[data-col]") ??
+      cols.reduce<HTMLElement | null>((best, c) => {
+        const r = c.getBoundingClientRect()
+        const d = Math.abs(e.clientX - (r.left + r.width / 2))
+        if (!best) return c
+        const b = best.getBoundingClientRect()
+        return d < Math.abs(e.clientX - (b.left + b.width / 2)) ? c : best
+      }, null)
+    const items = [...(col?.querySelectorAll<HTMLElement>("[data-item]") ?? [])]
+    const next = items.find((c) => {
       const r = c.getBoundingClientRect()
       return e.clientY < r.top + r.height / 2
     })
-    return { section: el.dataset.section!, at: i < 0 ? items.length : i }
+    return {
+      section: el.dataset.section!,
+      at: 0,
+      before: next?.dataset.item ?? null,
+      col: Number(col?.dataset.col ?? 0),
+    }
   }
 
   async function uploadImage(file: File, done: (id: Id<"_storage">) => void) {
@@ -459,8 +513,11 @@ function Editor({ design }: { design: Design }) {
             setBusy(true)
             setError(null)
             try {
-              await save({ id: design._id, ...doc })
-              setSavedDoc(doc)
+              const sections = await bakeMissing(doc.sections, urls, upload, addUrl)
+              const next = sections === doc.sections ? doc : { ...doc, sections }
+              await save({ id: design._id, ...next })
+              if (next !== doc) commit(() => next)
+              setSavedDoc(next)
             } catch (e) {
               setError(errorText(e))
             } finally {
@@ -513,7 +570,28 @@ function Editor({ design }: { design: Design }) {
         </button>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)_18rem]">
+        <Layers
+          sections={sections}
+          selected={selected}
+          onSelect={setSelected}
+          onHide={(sectionId, itemId) =>
+            editSection(sectionId, (s) =>
+              itemId
+                ? {
+                    ...s,
+                    layers: s.layers.map((l) =>
+                      l.id === itemId ? { ...l, hidden: !l.hidden } : l,
+                    ),
+                  }
+                : { ...s, hidden: !s.hidden },
+            )
+          }
+          onMoveItem={(itemId, sectionId, before, col) =>
+            moveItem(itemId, { section: sectionId, at: 0, before, col })
+          }
+          onMoveSection={moveSection}
+        />
         {/* The email itself. Clicking around the sections picks the email's background. */}
         <div className="min-w-0 overflow-x-auto py-2">
           <div
@@ -562,7 +640,10 @@ function Editor({ design }: { design: Design }) {
             {sections.map((s, si) => {
               const line = drop?.section === null && drop.at === si && <DropLine />
               if (s.hidden) return <div key={s.id}>{line}</div>
-              const items = itemsOf(s)
+              const cols = columnItems(s)
+              const n = cols.length
+              const photoId = shownImage(s)
+              const photo = photoId ? urls[photoId] : undefined
               const picked = selected?.section === s.id && !selected.item
               return (
                 <div key={s.id}>
@@ -584,6 +665,9 @@ function Editor({ design }: { design: Design }) {
                             ? "flex-end"
                             : "flex-start",
                       backgroundColor: s.color || undefined,
+                      backgroundImage: photo ? `url('${photo}')` : undefined,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
                     }}
                   >
                     <span
@@ -600,55 +684,80 @@ function Editor({ design }: { design: Design }) {
                     >
                       <DotsSixVertical size={18} />
                     </span>
-                    {items.length === 0 && (
+                    {itemsOf(s).length === 0 && (
                       <p className="pointer-events-none py-6 text-center text-xs text-white/40">
                         {s.name}: drop text, images or buttons here
                       </p>
                     )}
-                    {items.map((l, li) => (
-                      <div key={l.id} data-item>
-                        {drop?.section === s.id && drop.at === li && <DropLine />}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          draggable
-                          aria-label={`${KIND_NAMES[l.kind]}: drag to move`}
-                          onDragStart={(e) => {
-                            e.stopPropagation()
-                            e.dataTransfer.setData(ITEM_TYPE, l.id)
-                            e.dataTransfer.effectAllowed = "move"
-                          }}
-                          onDragEnd={() => setDrop(null)}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setSelected({ section: s.id, item: l.id })
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault()
-                              setSelected({ section: s.id, item: l.id })
-                            }
-                          }}
-                          className={`relative cursor-grab outline-2 -outline-offset-1 active:cursor-grabbing ${selected?.item === l.id ? "outline-[#338ced]" : "outline-transparent hover:outline-white/25"}`}
-                          style={{
-                            marginTop: l.space,
-                            padding: l.kind === "image" && l.bleed ? 0 : `0 ${side}px`,
-                          }}
-                        >
-                          {l.kind === "image" ? (
-                            <ImageView
-                              item={l}
-                              url={l.imageId ? urls[l.imageId] : undefined}
-                              picked={selected?.item === l.id}
-                              onResize={(next) => editItem(s.id, next, `resize-${l.id}`)}
-                            />
-                          ) : (
-                            <ContentView item={l} />
+                    <div
+                      className={phone || n === 1 ? "flex flex-col" : "flex"}
+                      style={{
+                        gap: n > 1 ? (phone ? 24 : GAP) : 0,
+                        padding: n > 1 ? `0 ${side}px` : 0,
+                      }}
+                    >
+                      {cols.map((list, ci) => (
+                        <div key={ci} data-col={ci} className="min-w-0 flex-1">
+                          {n > 1 && list.length === 0 && (
+                            <p className="pointer-events-none border border-dashed border-white/20 py-6 text-center text-xs text-white/40">
+                              Column {ci + 1}
+                            </p>
                           )}
+                          {list.map((l) => (
+                            <div key={l.id} data-item={l.id}>
+                              {drop?.section === s.id && drop.before === l.id && <DropLine />}
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                draggable
+                                aria-label={`${KIND_NAMES[l.kind]}: drag to move`}
+                                onDragStart={(e) => {
+                                  e.stopPropagation()
+                                  e.dataTransfer.setData(ITEM_TYPE, l.id)
+                                  e.dataTransfer.effectAllowed = "move"
+                                }}
+                                onDragEnd={() => setDrop(null)}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelected({ section: s.id, item: l.id })
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault()
+                                    setSelected({ section: s.id, item: l.id })
+                                  }
+                                }}
+                                className={`relative cursor-grab tracking-normal normal-case outline-2 -outline-offset-1 active:cursor-grabbing ${selected?.item === l.id ? "outline-[#338ced]" : "outline-transparent hover:outline-white/25"}`}
+                                style={{
+                                  marginTop: l.space,
+                                  padding:
+                                    n > 1 || (l.kind === "image" && l.bleed) ? 0 : `0 ${side}px`,
+                                }}
+                              >
+                                {l.kind === "image" ? (
+                                  <ImageView
+                                    item={l}
+                                    url={(() => {
+                                      const shown = shownImage(l)
+                                      return shown ? urls[shown] : undefined
+                                    })()}
+                                    picked={selected?.item === l.id}
+                                    onResize={(next) =>
+                                      editItem(s.id, unbaked(next), `resize-${l.id}`)
+                                    }
+                                  />
+                                ) : (
+                                  <ContentView item={l} />
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                          {drop?.section === s.id &&
+                            drop.before === null &&
+                            (drop.col ?? 0) === ci && <DropLine />}
                         </div>
-                      </div>
-                    ))}
-                    {drop?.section === s.id && drop.at === items.length && <DropLine />}
+                      ))}
+                    </div>
                   </div>
                 </div>
               )
@@ -668,14 +777,19 @@ function Editor({ design }: { design: Design }) {
             <ItemSettings
               key={item.id}
               item={item}
-              urls={urls}
+              pics={pics}
+              columns={columnsOf(section)}
               onChange={(l, key) => editItem(section.id, l, key)}
-              onUpload={uploadImage}
               onMove={(dir) => {
-                const visible = itemsOf(section)
-                const i = visible.findIndex((l) => l.id === item.id)
-                if (dir < 0 ? i === 0 : i === visible.length - 1) return
-                moveItem(item.id, { section: section.id, at: dir < 0 ? i - 1 : i + 2 })
+                const list = columnItems(section)[Math.min(columnsOf(section) - 1, item.col ?? 0)]
+                const i = list.findIndex((l) => l.id === item.id)
+                if (dir < 0 ? i <= 0 : i === list.length - 1) return
+                moveItem(item.id, {
+                  section: section.id,
+                  at: 0,
+                  before: dir < 0 ? list[i - 1].id : (list[i + 2]?.id ?? null),
+                  col: item.col ?? 0,
+                })
               }}
               onDuplicate={() => {
                 const copy = { ...item, id: newId() }
@@ -697,6 +811,7 @@ function Editor({ design }: { design: Design }) {
             <SectionSettings
               key={section.id}
               section={section}
+              pics={pics}
               onChange={(s, key) => editSection(section.id, () => s, key)}
               onMove={(dir) => {
                 const i = sections.indexOf(section)
@@ -839,7 +954,8 @@ function ImageView({
   onResize: (l: ImageItem) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const ratio = l.ratio ?? 0
+  // A saved gradient copy is already cut to shape.
+  const ratio = l.bakedId ? 0 : (l.ratio ?? 0)
 
   function startResize(e: ReactPointerEvent) {
     e.preventDefault()
@@ -889,7 +1005,7 @@ function ImageView({
           />
         ) : (
           <div
-            className="grid min-h-28 w-full place-items-center border border-dashed border-white/25 text-sm text-neutral-400"
+            className="grid min-h-28 w-full place-items-center border border-dashed border-neutral-500/50 bg-neutral-500/15 text-sm text-neutral-500"
             style={{ aspectRatio: ratio ? `1 / ${ratio}` : undefined }}
           >
             Choose an image in Settings
@@ -923,155 +1039,18 @@ function ContentView({ item: l }: { item: Item }) {
   if (l.kind === "button")
     return (
       <div style={{ textAlign: l.align }}>
-        <span className="inline-block rounded-full bg-[#f4efe6] px-9 py-4 font-['Fira_Sans',Arial,sans-serif] text-sm font-bold tracking-[0.06em] text-[#0a0a0a] uppercase">
-          {l.label.replaceAll("{movie}", "Ratatouille") || "Button"}
-        </span>
+        {[l.label, ...(l.second ? [l.second.label] : [])].map((label, i) => (
+          <span
+            key={i}
+            className="mx-1.5 my-1 inline-block rounded-full px-[30px] py-[14px] font-['Fira_Sans',Arial,sans-serif] text-[13px] font-bold tracking-[0.06em] uppercase first:ml-0 last:mr-0"
+            style={{ backgroundColor: l.fill ?? "#f4efe6", color: l.ink ?? "#0a0a0a" }}
+          >
+            {label.replaceAll("{movie}", "Ratatouille") || "Button"}
+          </span>
+        ))}
       </div>
     )
   return null
-}
-
-const ALIGNS = ["left", "center", "right"] as const
-
-function Segmented<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: T
-  options: readonly { label: string; value: T }[]
-  onChange: (v: T) => void
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm text-neutral-300">{label}</legend>
-      <div className="flex flex-wrap gap-1 rounded-lg border border-white/[0.08] p-1">
-        {options.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className="min-w-12 flex-1 rounded-md px-2 py-1.5 text-xs tracking-normal text-muted normal-case aria-pressed:bg-paper aria-pressed:text-neutral-950"
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
-const named = <T extends string>(list: readonly T[]) =>
-  list.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))
-
-function Range(p: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step?: number
-  unit?: string
-  note?: string
-  onChange: (v: number) => void
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 flex justify-between text-neutral-300">
-        {p.label}
-        <span className="text-neutral-500 tabular-nums">
-          {p.note ?? `${p.value}${p.unit ?? ""}`}
-        </span>
-      </span>
-      <input
-        type="range"
-        min={p.min}
-        max={p.max}
-        step={p.step}
-        value={p.value}
-        onChange={(e) => p.onChange(Number(e.target.value))}
-        className="w-full accent-[#f4efe6]"
-      />
-    </label>
-  )
-}
-
-function Toggle(p: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
-      {p.label}
-      <input
-        type="checkbox"
-        checked={p.checked}
-        onChange={(e) => p.onChange(e.target.checked)}
-        className="size-4 accent-[#f4efe6]"
-      />
-    </label>
-  )
-}
-
-function ColorField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
-      {label}
-      <span className="flex items-center gap-2">
-        <span className="font-mono text-xs text-neutral-500 uppercase">{value}</span>
-        <input
-          type="color"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-8 w-10 cursor-pointer rounded border border-white/10 bg-transparent"
-        />
-      </span>
-    </label>
-  )
-}
-
-function ImagePicker({
-  label,
-  onUpload,
-  onRemove,
-}: {
-  label: string
-  onUpload: (file: File) => void
-  onRemove?: () => void
-}) {
-  return (
-    <div className="space-y-2">
-      <label className="block text-sm text-neutral-300">
-        {label}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="mt-1.5 block w-full text-xs text-neutral-400 file:mr-3 file:rounded-full file:border file:border-line file:bg-transparent file:px-3 file:py-1.5 file:text-paper"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) onUpload(file)
-            e.target.value = ""
-          }}
-        />
-      </label>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-xs tracking-normal text-muted normal-case underline"
-        >
-          Remove image
-        </button>
-      )}
-    </div>
-  )
 }
 
 function Actions(p: {
@@ -1141,14 +1120,23 @@ function BackgroundSettings({
   )
 }
 
+type Pics = {
+  urls: Record<string, string>
+  upload: ReturnType<typeof useUploadImage>
+  addUrl: (id: string, url: string) => void
+  onError: (message: string) => void
+}
+
 function SectionSettings({
   section: s,
+  pics,
   onChange,
   onMove,
   onDuplicate,
   onDelete,
 }: {
   section: Section
+  pics: Pics
   onChange: (s: Section, key?: string) => void
   onMove: (dir: -1 | 1) => void
   onDuplicate: () => void
@@ -1157,6 +1145,13 @@ function SectionSettings({
   return (
     <>
       <Actions title="Section" onMove={onMove} onDuplicate={onDuplicate} onDelete={onDelete} />
+      <Field label="Section name">
+        <Input
+          value={s.name}
+          maxLength={60}
+          onChange={(e) => onChange({ ...s, name: e.target.value }, `n-${s.id}`)}
+        />
+      </Field>
       <p className="text-xs text-neutral-500">
         Drag the handle beside a section to move it, or drag items between sections.
       </p>
@@ -1171,6 +1166,32 @@ function SectionSettings({
           value={s.color}
           onChange={(color) => onChange({ ...s, color }, `c-${s.id}`)}
         />
+      )}
+      <Segmented
+        label="Columns"
+        value={columnsOf(s)}
+        options={[1, 2, 3].map((n) => ({ label: String(n), value: n }))}
+        onChange={(columns) => onChange({ ...s, columns })}
+      />
+      {columnsOf(s) > 1 && (
+        <p className="text-xs text-neutral-500">
+          Side by side on computers, one under another on phones. Drag items between columns.
+        </p>
+      )}
+      <PictureControls
+        label="Photo behind the section"
+        picture={s}
+        ratio={undefined}
+        {...pics}
+        onChange={(p) => onChange(p)}
+        onRemove={() =>
+          onChange({ ...s, imageId: undefined, bakedId: undefined, gradients: undefined })
+        }
+      />
+      {(s.imageId || s.bakedId) && (
+        <p className="text-xs text-neutral-500">
+          Text and buttons in this section sit on the photo. The colour shows if images are off.
+        </p>
       )}
       <Range
         label="Height"
@@ -1201,17 +1222,17 @@ function SectionSettings({
 
 function ItemSettings({
   item: l,
-  urls,
+  pics,
+  columns,
   onChange,
-  onUpload,
   onMove,
   onDuplicate,
   onDelete,
 }: {
   item: Item
-  urls: Record<string, string>
+  pics: Pics
+  columns: number
   onChange: (l: Item, key?: string) => void
-  onUpload: (file: File, done: (id: Id<"_storage">) => void) => void
   onMove: (dir: -1 | 1) => void
   onDuplicate: () => void
   onDelete: () => void
@@ -1237,6 +1258,21 @@ function ItemSettings({
         onDuplicate={onDuplicate}
         onDelete={onDelete}
       />
+      <Field label="Layer name">
+        <Input
+          value={l.name}
+          maxLength={60}
+          onChange={(e) => onChange({ ...l, name: e.target.value }, k("name"))}
+        />
+      </Field>
+      {columns > 1 && (
+        <Segmented
+          label="Column"
+          value={Math.min(columns - 1, l.col ?? 0)}
+          options={Array.from({ length: columns }, (_, i) => ({ label: String(i + 1), value: i }))}
+          onChange={(col) => onChange({ ...l, col })}
+        />
+      )}
 
       {l.kind === "text" && (
         <>
@@ -1280,14 +1316,18 @@ function ItemSettings({
 
       {l.kind === "image" && (
         <>
-          <ImagePicker
-            label={l.imageId && urls[l.imageId] ? "Replace image" : "Image"}
-            onUpload={(file) => onUpload(file, (imageId) => onChange({ ...l, imageId }))}
+          <PictureControls
+            label="Image"
+            picture={l}
+            ratio={l.ratio || undefined}
+            {...pics}
+            onChange={(p) => onChange(p)}
           />
           <Toggle
             label="Edge to edge"
             checked={!!l.bleed}
             onChange={(bleed) => onChange({ ...l, bleed })}
+            disabled={columns > 1}
           />
           <Range
             label="Width"
@@ -1301,7 +1341,7 @@ function ItemSettings({
             label="Shape"
             value={RATIOS.find((r) => Math.abs(r.value - (l.ratio ?? 0)) < 0.01)?.value ?? -1}
             options={RATIOS}
-            onChange={(ratio) => onChange({ ...l, ratio })}
+            onChange={(ratio) => onChange(unbaked({ ...l, ratio }))}
           />
           <Range
             label="Height"
@@ -1309,10 +1349,11 @@ function ItemSettings({
             min={0}
             max={200}
             note={l.ratio ? `${Math.round(l.ratio * 100)}% of the width` : "Photo's own shape"}
-            onChange={(h) => onChange({ ...l, ratio: h / 100 }, k("ratio"))}
+            onChange={(h) => onChange(unbaked({ ...l, ratio: h / 100 }), k("ratio"))}
           />
           <p className="text-xs text-neutral-500">
-            Or drag the corner of the chosen image. A new shape crops the photo to fit.
+            Or drag the corner of the chosen image. A new shape crops the photo to fit
+            {l.gradients?.length ? "; gradients are redrawn when you save" : ""}.
           </p>
           {l.width < 100 && align}
           <Field label="Link (optional)">
@@ -1329,40 +1370,195 @@ function ItemSettings({
 
       {l.kind === "button" && (
         <>
-          <Field label="Text">
-            <Input
-              value={l.label}
-              maxLength={60}
-              onChange={(e) => onChange({ ...l, label: e.target.value }, k("label"))}
+          <ButtonFields
+            label={l.label}
+            href={l.href}
+            onChange={(label, href) => onChange({ ...l, label, href }, k("b1"))}
+          />
+          <Toggle
+            label="Second button beside it"
+            checked={!!l.second}
+            onChange={(on) =>
+              onChange({ ...l, second: on ? { label: "Learn more", href: "" } : undefined })
+            }
+          />
+          {l.second && (
+            <ButtonFields
+              title="Second button"
+              label={l.second.label}
+              href={l.second.href}
+              onChange={(label, href) => onChange({ ...l, second: { label, href } }, k("b2"))}
             />
-          </Field>
-          <Field label="Goes to">
-            <Select
-              value={l.href ? "url" : "role"}
-              onChange={(e) => onChange({ ...l, href: e.target.value === "url" ? "https://" : "" })}
-            >
-              <option value="role">This email's link (from its role)</option>
-              <option value="url">A web address</option>
-            </Select>
-          </Field>
-          {l.href ? (
-            <Field label="Web address">
-              <Input
-                type="url"
-                value={l.href}
-                onChange={(e) => onChange({ ...l, href: e.target.value }, k("href"))}
-              />
-            </Field>
-          ) : (
-            <p className="text-xs text-neutral-500">
-              For example the ticket page for Ticket confirmation, or the experience page for New
-              experience alert.
-            </p>
           )}
+          <ColorField
+            label="Button colour"
+            value={l.fill ?? "#f4efe6"}
+            onChange={(fill) => onChange({ ...l, fill }, k("fill"))}
+          />
+          <ColorField
+            label="Button text colour"
+            value={l.ink ?? "#0a0a0a"}
+            onChange={(ink) => onChange({ ...l, ink }, k("ink"))}
+          />
           {align}
           {spaceRange}
         </>
       )}
     </>
+  )
+}
+
+const KIND_ICONS: Record<ItemKind, Icon> = { text: TextT, image: ImageIcon, button: CursorClick }
+
+// The email's layers: each section with its items. Click to choose, the eye to hide,
+// drag to reorder or to move an item into another section.
+function Layers(p: {
+  sections: Section[]
+  selected: Selection
+  onSelect: (s: Selection) => void
+  onHide: (sectionId: string, itemId?: string) => void
+  onMoveItem: (itemId: string, sectionId: string, before: string | null, col: number) => void
+  onMoveSection: (id: string, at: number) => void
+}) {
+  const [over, setOver] = useState<string | null>(null)
+  const row =
+    "group/row flex w-full items-center gap-2 rounded-md py-1.5 pr-1.5 text-left text-sm tracking-normal normal-case"
+  const eye = (hidden: boolean, onClick: () => void, name: string) => (
+    <button
+      type="button"
+      aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
+      title={hidden ? "Show" : "Hide"}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      className={`ml-auto shrink-0 rounded p-0.5 text-muted hover:text-paper ${hidden ? "" : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"}`}
+    >
+      {hidden ? <EyeSlash size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+    </button>
+  )
+  const dropProps = (key: string, onDrop: (e: DragEvent) => void) => ({
+    onDragOver: (e: DragEvent) => {
+      const kind = dragKind(e)
+      if (kind !== "item" && kind !== "section-move") return
+      e.preventDefault()
+      setOver(key)
+    },
+    onDragLeave: () => setOver((o) => (o === key ? null : o)),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      setOver(null)
+      onDrop(e)
+    },
+  })
+  return (
+    <nav
+      aria-label="Layers"
+      className="rounded-lg border border-white/[0.08] p-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+    >
+      <p className="px-2 pt-1 pb-2 text-sm font-semibold text-paper">Layers</p>
+      <button
+        type="button"
+        onClick={() => p.onSelect(null)}
+        aria-pressed={p.selected === null}
+        className={`${row} px-2 text-neutral-300 hover:bg-white/5 aria-pressed:bg-[#338ced]/20 aria-pressed:text-paper`}
+      >
+        Email background
+      </button>
+      {p.sections.length === 0 && (
+        <p className="px-2 py-3 text-xs text-neutral-500">Add a section to start.</p>
+      )}
+      <ul className="mt-1 space-y-1">
+        {p.sections.map((s, si) => {
+          const items = s.layers.filter((l): l is Item => l.kind !== "gradient")
+          const n = columnsOf(s)
+          const sectionPicked = p.selected?.section === s.id && !p.selected.item
+          return (
+            <li key={s.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(SECTION_TYPE, s.id)
+                  e.dataTransfer.effectAllowed = "move"
+                }}
+                onClick={() => p.onSelect({ section: s.id })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    p.onSelect({ section: s.id })
+                  }
+                }}
+                {...dropProps(`s-${s.id}`, (e) => {
+                  const id = e.dataTransfer.getData(SECTION_TYPE)
+                  if (id) p.onMoveSection(id, si)
+                  const itemId = e.dataTransfer.getData(ITEM_TYPE)
+                  if (itemId) p.onMoveItem(itemId, s.id, null, 0)
+                })}
+                className={`${row} cursor-grab px-1 font-medium ${sectionPicked ? "bg-[#338ced]/20 text-paper" : "text-paper hover:bg-white/5"} ${over === `s-${s.id}` ? "ring-1 ring-[#338ced]" : ""} ${s.hidden ? "opacity-50" : ""}`}
+              >
+                <DotsSixVertical
+                  size={14}
+                  aria-hidden="true"
+                  className="shrink-0 text-neutral-500"
+                />
+                <Rows size={14} aria-hidden="true" className="shrink-0 text-neutral-400" />
+                <span className="truncate">{s.name}</span>
+                {eye(s.hidden, () => p.onHide(s.id), s.name)}
+              </div>
+              {items.length > 0 && (
+                <ul className="ml-3 border-l border-white/[0.08] pl-1.5">
+                  {items.map((l) => {
+                    const KindIcon = KIND_ICONS[l.kind]
+                    const picked = p.selected?.item === l.id
+                    return (
+                      <li key={l.id}>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation()
+                            e.dataTransfer.setData(ITEM_TYPE, l.id)
+                            e.dataTransfer.effectAllowed = "move"
+                          }}
+                          onClick={() => p.onSelect({ section: s.id, item: l.id })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault()
+                              p.onSelect({ section: s.id, item: l.id })
+                            }
+                          }}
+                          {...dropProps(`i-${l.id}`, (e) => {
+                            const itemId = e.dataTransfer.getData(ITEM_TYPE)
+                            if (itemId && itemId !== l.id)
+                              p.onMoveItem(itemId, s.id, l.id, Math.min(n - 1, l.col ?? 0))
+                          })}
+                          className={`${row} cursor-grab px-1.5 ${picked ? "bg-[#338ced]/20 text-paper" : "text-neutral-300 hover:bg-white/5"} ${over === `i-${l.id}` ? "ring-1 ring-[#338ced]" : ""} ${l.hidden ? "opacity-50" : ""}`}
+                        >
+                          <KindIcon
+                            size={14}
+                            aria-hidden="true"
+                            className="shrink-0 text-neutral-500"
+                          />
+                          <span className="truncate">{l.name}</span>
+                          {n > 1 && (
+                            <span className="shrink-0 text-[10px] text-neutral-500">
+                              Col {Math.min(n - 1, l.col ?? 0) + 1}
+                            </span>
+                          )}
+                          {eye(l.hidden, () => p.onHide(s.id, l.id), l.name)}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }

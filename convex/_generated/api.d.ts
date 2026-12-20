@@ -21,6 +21,7 @@ import type * as emailCopy from "../emailCopy.js";
 import type * as emailDesign from "../emailDesign.js";
 import type * as emailDesigns from "../emailDesigns.js";
 import type * as emailFields from "../emailFields.js";
+import type * as emailLayouts from "../emailLayouts.js";
 import type * as emailTemplate from "../emailTemplate.js";
 import type * as events from "../events.js";
 import type * as homepage from "../homepage.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   emailDesign: typeof emailDesign;
   emailDesigns: typeof emailDesigns;
   emailFields: typeof emailFields;
+  emailLayouts: typeof emailLayouts;
   emailTemplate: typeof emailTemplate;
   events: typeof events;
   homepage: typeof homepage;
