@@ -218,7 +218,7 @@ function LayoutChooser({
       ref={ref}
       onClose={onClose}
       aria-labelledby="chooser-title"
-      className="m-auto max-h-[calc(100vh-2rem)] w-[min(72rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-neutral-950 p-0 text-paper backdrop:bg-black/80"
+      className="m-auto max-h-[calc(100vh-2rem)] w-[min(72rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-white/10 bg-neutral-950 p-0 text-paper backdrop:bg-black/80"
     >
       <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-4">
         <div>
@@ -256,7 +256,7 @@ function LayoutChooser({
             <span className="pointer-events-none block h-72 overflow-hidden border-b border-white/[0.08] bg-black">
               <Preview
                 width={600}
-                scale={0.32}
+                fit
                 html={sectionsHtml({
                   subject: "",
                   background: l.background,

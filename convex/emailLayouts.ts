@@ -334,4 +334,265 @@ export const LAYOUTS: {
       ]
     },
   },
+  {
+    id: "menu",
+    name: "Menu",
+    description:
+      "The night course by course: each dish with its scene photo, then a booking button.",
+    background: { color: "#000000" },
+    sections: () => {
+      const { text, image, button, section } = make()
+      const cream = "#f4efe6"
+      const course = (n: number, name: string, scene: string) =>
+        section(`Course ${n}`, { color: "#111111", columns: 2, valign: "middle", padding: 28 }, [
+          image(`Course ${n} photo`, { ratio: 1 }),
+          text(`Course ${n} label`, `Course ${n}`, {
+            col: 1,
+            font: "label",
+            size: 12,
+            color: "#a8a29a",
+            space: 0,
+          }),
+          text(`Course ${n} dish`, name, { col: 1, font: "italic", size: 26, color: cream }),
+          text(`Course ${n} scene`, scene, { col: 1, size: 14, color: "#c9c3ba", space: 8 }),
+        ])
+      return [
+        section("Title", { color: "#111111", padding: 56 }, [
+          text("Small line", "Tonight's menu", {
+            font: "label",
+            size: 13,
+            color: "#a8a29a",
+            align: "center",
+            space: 0,
+          }),
+          text("Headline", "{movie}", { font: "title", size: 56, color: cream, align: "center" }),
+          text("Intro", "Every course arrives the moment its scene plays.", {
+            size: 16,
+            color: "#c9c3ba",
+            align: "center",
+            space: 16,
+          }),
+        ]),
+        course(1, "The first dish", "Served when the opening scene plays."),
+        course(2, "The second dish", "Served halfway through, right on cue."),
+        course(3, "Dessert", "Served as the credits roll."),
+        section("Book", { color: "#111111", padding: 56 }, [
+          text("Text", "Seats are limited.", {
+            font: "italic",
+            size: 22,
+            color: cream,
+            align: "center",
+            space: 0,
+          }),
+          button("Button", "Get tickets", { align: "center", fill: cream, ink: "#111111" }),
+        ]),
+      ]
+    },
+  },
+  {
+    id: "letter",
+    name: "Letter",
+    description:
+      "A simple note: a heading, a few paragraphs and one button. Good for news and updates.",
+    background: { color: "#1a1a1a" },
+    sections: () => {
+      const { text, button, section } = make()
+      return [
+        section("Letter", { color: "#ffffff", padding: 56 }, [
+          text("Greeting", "Hi there,", { font: "italic", size: 28, color: "#111111", space: 0 }),
+          text(
+            "Message",
+            "We wanted to share some news with you.\n\nWrite a few short paragraphs here. Keep it personal: this is a note from the kitchen, not an advert.",
+            { size: 16, color: "#333333", space: 20 },
+          ),
+          button("Button", "Find out more", { fill: "#111111", ink: "#ffffff", space: 28 }),
+          text("Sign-off", "See you at the table,\nScenes & Supper", {
+            size: 15,
+            color: "#333333",
+            space: 32,
+          }),
+        ]),
+      ]
+    },
+  },
+  {
+    id: "recipe",
+    name: "Recipe",
+    description:
+      "One dish from a film: a big photo, ingredients beside the method, and a link to the full recipe.",
+    background: { color: "#000000" },
+    sections: () => {
+      const { text, image, button, section } = make()
+      return [
+        section("Photo", { padding: 0 }, [image("Dish photo", { bleed: true, ratio: 0.6 })]),
+        section("Title", { color: "#fbf7f0", padding: 40 }, [
+          text("Small line", "Cook it at home", {
+            font: "label",
+            size: 12,
+            color: "#9a6b3f",
+            align: "center",
+            space: 0,
+          }),
+          text("Dish name", "The dish from {movie}", {
+            font: "italic",
+            size: 34,
+            color: "#111111",
+            align: "center",
+          }),
+          text("Intro", "The one everyone asked about. Here's how we make it.", {
+            size: 15,
+            color: "#555555",
+            align: "center",
+            space: 12,
+          }),
+        ]),
+        section("Recipe", { color: "#fbf7f0", columns: 2, padding: 0 }, [
+          text("Ingredients heading", "You'll need", {
+            font: "label",
+            size: 12,
+            color: "#9a6b3f",
+            space: 0,
+          }),
+          text("Ingredients", "• 2 cups of this\n• 1 tbsp of that\n• A pinch of salt", {
+            size: 14,
+            color: "#333333",
+          }),
+          text("Method heading", "Method", {
+            col: 1,
+            font: "label",
+            size: 12,
+            color: "#9a6b3f",
+            space: 0,
+          }),
+          text("Method", "1. Start here.\n2. Then this.\n3. Serve while the scene plays.", {
+            col: 1,
+            size: 14,
+            color: "#333333",
+          }),
+        ]),
+        section("Button", { color: "#fbf7f0", padding: 40 }, [
+          button("Button", "See the full recipe", {
+            align: "center",
+            fill: "#111111",
+            ink: "#ffffff",
+            space: 0,
+          }),
+        ]),
+      ]
+    },
+  },
+  {
+    id: "reminder",
+    name: "Reminder",
+    description:
+      '"See you soon": the date in big type, time, place and what to know, and a ticket button.',
+    background: { color: "#000000" },
+    sections: () => {
+      const { text, button, section } = make()
+      const cream = "#f4efe6"
+      const fact = (n: number, col: number, label: string, value: string) => [
+        text(`Detail ${n} label`, label, {
+          col,
+          font: "label",
+          size: 11,
+          color: "#8a857e",
+          align: "center",
+          space: 0,
+        }),
+        text(`Detail ${n}`, value, { col, size: 15, color: cream, align: "center", space: 6 }),
+      ]
+      return [
+        section("Top", { color: "#0d0d0d", padding: 64 }, [
+          text("Small line", "See you soon", {
+            font: "label",
+            size: 13,
+            color: "#8a857e",
+            align: "center",
+            space: 0,
+          }),
+          text("Date", "Friday", { font: "title", size: 72, color: cream, align: "center" }),
+          text("Movie", "{movie}", {
+            font: "italic",
+            size: 26,
+            color: cream,
+            align: "center",
+            space: 8,
+          }),
+        ]),
+        section("Details", { color: "#1a1a1a", columns: 3, padding: 32 }, [
+          ...fact(1, 0, "Doors", "6:30pm"),
+          ...fact(2, 1, "Where", "The venue"),
+          ...fact(3, 2, "Bring", "Your ticket"),
+        ]),
+        section("Note", { color: "#0d0d0d", padding: 48 }, [
+          text("Note", "Let us know about allergies by replying to this email.", {
+            size: 15,
+            color: "#c9c3ba",
+            align: "center",
+            space: 0,
+          }),
+          button("Button", "View my ticket", {
+            align: "center",
+            fill: cream,
+            ink: "#111111",
+            space: 24,
+          }),
+        ]),
+      ]
+    },
+  },
+  {
+    id: "recap",
+    name: "Thank you",
+    description:
+      "After the night: a thank-you, four photos from the evening, and buttons for a review and the next dinner.",
+    background: { color: "#000000" },
+    sections: () => {
+      const { text, image, button, section } = make()
+      return [
+        section("Thanks", { color: "#f4efe6", padding: 56 }, [
+          text("Headline", "Thank you", {
+            font: "title",
+            size: 56,
+            color: "#111111",
+            align: "center",
+            space: 0,
+          }),
+          text(
+            "Message",
+            "Thanks for spending {movie} night with us. Here are a few moments from the evening.",
+            {
+              size: 16,
+              color: "#444444",
+              align: "center",
+              space: 16,
+            },
+          ),
+        ]),
+        section("Photos, row 1", { color: "#f4efe6", columns: 2, padding: 0 }, [
+          image("Photo 1", { ratio: 0.75 }),
+          image("Photo 2", { ratio: 0.75, col: 1 }),
+        ]),
+        section("Photos, row 2", { color: "#f4efe6", columns: 2, padding: 24 }, [
+          image("Photo 3", { ratio: 0.75 }),
+          image("Photo 4", { ratio: 0.75, col: 1 }),
+        ]),
+        section("Next", { color: "#f4efe6", padding: 40 }, [
+          text("Text", "Tell us how it went, and see what's next.", {
+            font: "italic",
+            size: 22,
+            color: "#111111",
+            align: "center",
+            space: 0,
+          }),
+          button("Buttons", "Leave a review", {
+            align: "center",
+            fill: "#111111",
+            ink: "#ffffff",
+            second: { label: "Next dinner", href: "" },
+          }),
+        ]),
+      ]
+    },
+  },
 ]

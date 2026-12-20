@@ -408,26 +408,29 @@ function ItemFields({
   )
 }
 
-// The email as it will be sent, at the chosen view's width and as tall as it is.
-export function Preview({
-  html,
-  width,
-  scale = 1,
-}: {
-  html: string
-  width: number
-  scale?: number
-}) {
+// The email as it will be sent, at the chosen view's width and as tall as it is. With fit,
+// it shrinks to the width of its box.
+export function Preview({ html, width, fit }: { html: string; width: number; fit?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(800)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    if (!fit || !box.current) return
+    const el = box.current
+    const ro = new ResizeObserver(() => setScale(el.clientWidth / width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fit, width])
   const measure = () => {
     const body = frame.current?.contentDocument?.documentElement
     if (body) setHeight(body.scrollHeight)
   }
   return (
     <div
+      ref={box}
       className="mx-auto overflow-hidden"
-      style={{ width: width * scale, height: height * scale }}
+      style={fit ? { width: "100%", height: height * scale } : { width, height }}
     >
       <iframe
         ref={frame}
