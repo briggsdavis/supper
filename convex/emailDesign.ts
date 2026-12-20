@@ -223,7 +223,10 @@ export function sectionsHtml(o: {
   siteUrl: string
   // Editor previews only: shown where an image hasn't been chosen yet.
   placeholder?: string
+  // Editor only: marks sections, text, images and buttons so they can be edited in place.
+  edit?: boolean
 }) {
+  const mark = (attr: string, id: string) => (o.edit ? ` data-${attr}="${escape(id)}"` : "")
   const bgImage = o.imageUrl(o.background.imageId)
   const bg = color(o.background.color)
   // Phones: 20px side margins, columns stack, and a shaped image keeps its shape as it
@@ -241,23 +244,23 @@ export function sectionsHtml(o: {
     const padClass = (bleed?: boolean) => (bleed || inCol ? "" : ' class="ss-pad"')
     switch (l.kind) {
       case "text":
-        return `<tr><td align="${l.align}"${padClass()} style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
+        return `<tr><td${mark("text", l.id)} align="${l.align}"${padClass()} style="${pad()}${FONTS[l.font]}font-size:${l.size}px;color:${color(l.color)};text-align:${l.align};white-space:pre-line;">${escape(fill(l.text, o.movie))}</td></tr>`
       case "image": {
         const url = o.imageUrl(shownImage(l)) ?? (l.imageId ? null : (o.placeholder ?? null))
         if (!url) return ""
         const { w, h } = imageBox(l, columns)
         const cls = `ss-img-${phoneCss.length}`
         if (h) phoneCss.push(`.${cls}{height:auto!important;aspect-ratio:1/${l.ratio}}`)
-        const img = `<img src="${escape(url)}" alt="" class="${cls}" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
+        const img = `<img${mark("img", l.id)} src="${escape(url)}" alt="" class="${cls}" width="${w}"${h ? ` height="${h}"` : ""} style="display:inline-block;width:${l.width}%;max-width:100%;height:${h ? `${h}px` : "auto"};object-fit:cover;border:0;">`
         return `<tr><td align="${l.align}"${padClass(l.bleed)} style="${pad(l.bleed)}">${l.href ? `<a href="${escape(l.href)}">${img}</a>` : img}</td></tr>`
       }
       case "button": {
         const style = `${BUTTON}background:${color(l.fill ?? "#f4efe6")};color:${color(l.ink ?? "#0a0a0a")};`
-        const one = (label: string, href: string) =>
-          `<a href="${escape(href || o.link)}" style="${style}">${escape(fill(label, o.movie))}</a>`
+        const one = (label: string, href: string, which = 1) =>
+          `<a${mark("btn", l.id)}${o.edit ? ` data-which="${which}"` : ""} href="${escape(href || o.link)}" style="${style}">${escape(fill(label, o.movie))}</a>`
         // Side by side, wrapping under each other when there isn't room.
         const both = l.second
-          ? `${one(l.label, l.href)}<span style="display:inline-block;width:10px;height:10px;"></span>${one(l.second.label, l.second.href)}`
+          ? `${one(l.label, l.href)}<span style="display:inline-block;width:10px;height:10px;"></span>${one(l.second.label, l.second.href, 2)}`
           : one(l.label, l.href)
         return `<tr><td align="${l.align}"${padClass()} style="${pad()}text-align:${l.align};">${both}</td></tr>`
       }
@@ -293,7 +296,7 @@ export function sectionsHtml(o: {
             `<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`,
           ]
         : ["", ""]
-      return `<tr><td valign="${sec.valign}"${h ? ` height="${h}"` : ""}${cell} style="${style}">${vml[0]}${content}${vml[1]}</td></tr>`
+      return `<tr><td${mark("sec", sec.id)} valign="${sec.valign}"${h ? ` height="${h}"` : ""}${cell} style="${style}">${vml[0]}${content}${vml[1]}</td></tr>`
     })
     .join("")
   const bgStyle = bgImage

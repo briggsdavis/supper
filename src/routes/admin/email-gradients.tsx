@@ -1,5 +1,5 @@
 import { Plus, Trash } from "@phosphor-icons/react"
-import { Sparkle } from "@phosphor-icons/react"
+import { Image as ImageIcon, Sparkle } from "@phosphor-icons/react"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type { Id } from "../../../convex/_generated/dataModel"
 import type { Gradient, Item, Section } from "../../../convex/emailDesign.ts"
@@ -472,6 +472,97 @@ export function PictureControls<T extends Picture>({
         </button>
       )}
       {busy && <p className="text-xs text-neutral-500">Saving the photo…</p>}
+      {open && raw && (
+        <GradientDialog
+          url={raw}
+          ratio={ratio}
+          initial={picture.gradients ?? []}
+          onClose={() => setOpen(false)}
+          onApply={async (gradients) => onChange(await bakeInto({ ...picture, gradients }, raw))}
+        />
+      )}
+    </div>
+  )
+}
+
+// Compact photo actions for the click-to-edit email: replace the photo, its gradients, and
+// remove it. Used in the small menus on photos and section backgrounds.
+export function PictureMenu<T extends Picture>({
+  picture,
+  ratio,
+  urls,
+  upload,
+  addUrl,
+  onChange,
+  onRemove,
+  onError,
+}: {
+  picture: T
+  ratio: number | undefined
+  urls: Record<string, string>
+  upload: Uploader
+  addUrl: (id: string, url: string) => void
+  onChange: (p: T) => void
+  onRemove?: () => void
+  onError: (message: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const raw = picture.imageId ? urls[picture.imageId] : undefined
+  const count = picture.gradients?.length ?? 0
+  const bakeInto = async (p: T, url: string) => {
+    if (!p.gradients?.length) return { ...p, bakedId: undefined }
+    const up = await bake(url, p.gradients, ratio, upload)
+    if (up.id && up.url) addUrl(up.id, up.url)
+    return { ...p, bakedId: up.id }
+  }
+  const item =
+    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm tracking-normal text-paper normal-case hover:bg-white/[0.06] disabled:opacity-40"
+  return (
+    <div className="space-y-0.5">
+      <label className={`${item} cursor-pointer`}>
+        <ImageIcon size={15} aria-hidden="true" />
+        {busy ? "Saving the photo…" : raw ? "Replace photo" : "Add a photo"}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="sr-only"
+          disabled={busy}
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ""
+            if (!file) return
+            setBusy(true)
+            try {
+              const up = await upload(file)
+              if (!up.id || !up.url) return
+              addUrl(up.id, up.url)
+              onChange(await bakeInto({ ...picture, imageId: up.id }, up.url))
+            } catch (err) {
+              onError(err instanceof Error ? err.message : "Upload failed")
+            } finally {
+              setBusy(false)
+            }
+          }}
+        />
+      </label>
+      {raw && (
+        <button type="button" disabled={busy} onClick={() => setOpen(true)} className={item}>
+          <Sparkle size={15} aria-hidden="true" />
+          {count ? `Gradients (${count})` : "Add a gradient"}
+        </button>
+      )}
+      {raw && onRemove && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onRemove}
+          className={`${item} hover:text-red-300`}
+        >
+          <Trash size={15} aria-hidden="true" />
+          Remove photo
+        </button>
+      )}
       {open && raw && (
         <GradientDialog
           url={raw}
