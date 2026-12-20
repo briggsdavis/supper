@@ -164,6 +164,8 @@ export const vSection = v.object({
   height: v.number(),
   valign: v.union(v.literal("top"), v.literal("middle"), v.literal("bottom")),
   padding: v.number(),
+  // Space below the content, when it differs from the space above.
+  paddingBottom: v.optional(v.number()),
   // A photo behind the section's content (text and buttons sit on top of it).
   imageId: v.optional(v.id("_storage")),
   gradients: v.optional(v.array(vGradient)),
@@ -287,12 +289,13 @@ export function sectionsHtml(o: {
       const photo = o.imageUrl(shownImage(sec))
       const h = Math.max(0, sec.height)
       const pad = Math.max(0, sec.padding)
+      const padBottom = Math.max(0, sec.paddingBottom ?? sec.padding)
       const cell = `${secColor ? ` bgcolor="${secColor}"` : ""}${photo ? ` background="${escape(photo)}"` : ""}`
-      const style = `${secColor ? `background-color:${secColor};` : ""}${photo ? `background-image:url('${escape(photo)}');background-size:cover;background-position:center;` : ""}${h ? `height:${h}px;` : ""}padding:${pad}px 0;vertical-align:${sec.valign};`
+      const style = `${secColor ? `background-color:${secColor};` : ""}${photo ? `background-image:url('${escape(photo)}');background-size:cover;background-position:center;` : ""}${h ? `height:${h}px;` : ""}padding:${pad}px 0 ${padBottom}px;vertical-align:${sec.valign};`
       // Outlook on Windows ignores CSS backgrounds: it draws the photo from this instead.
       const vml = photo
         ? [
-            `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${WIDTH}px;${h ? `height:${h}px;` : ""}"><v:fill type="frame" src="${escape(photo)}" color="${secColor || bg}"/><v:textbox style="mso-fit-shape-to-text:true" inset="0,${pad}px,0,${pad}px"><![endif]-->`,
+            `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${WIDTH}px;${h ? `height:${h}px;` : ""}"><v:fill type="frame" src="${escape(photo)}" color="${secColor || bg}"/><v:textbox style="mso-fit-shape-to-text:true" inset="0,${pad}px,0,${padBottom}px"><![endif]-->`,
             `<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`,
           ]
         : ["", ""]

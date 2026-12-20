@@ -88,8 +88,8 @@ export const LAYOUTS: {
           }),
           text("Headline", "{movie}", { font: "title", size: 64, color: ink, align: "center" }),
           text("Tagline", "Dinner and a movie, scene by scene", {
-            font: "italic",
-            size: 22,
+            font: "body",
+            size: 18,
             color: ink,
             align: "center",
           }),
@@ -103,7 +103,7 @@ export const LAYOUTS: {
         ]),
         section("Story", { columns: 2 }, [
           text("Heading", "What's on the menu?", {
-            font: "italic",
+            font: "title",
             size: 30,
             color: "#111111",
             space: 0,
@@ -133,8 +133,8 @@ export const LAYOUTS: {
         image(`Story ${n} photo`, { col, ratio: 0.66 }),
         text(`Story ${n} title`, "Story title", {
           col,
-          font: "body",
-          size: 16,
+          font: "title",
+          size: 20,
           color: "#111111",
           space: 14,
         }),
@@ -168,7 +168,7 @@ export const LAYOUTS: {
           }),
         ]),
         section("Featured story", { columns: 2, padding: 40 }, [
-          text("Title", "Featured story", { font: "body", size: 20, color: "#111111", space: 0 }),
+          text("Title", "Featured story", { font: "title", size: 26, color: "#111111", space: 0 }),
           text(
             "Text",
             "Tell people about the next dinner, a new recipe or something behind the scenes.",
@@ -181,15 +181,18 @@ export const LAYOUTS: {
         ]),
         section("Stories heading", { padding: 0 }, [
           text("Heading", "More stories", {
-            font: "body",
-            size: 22,
+            font: "title",
+            size: 30,
             color: "#111111",
             align: "center",
             space: 0,
           }),
         ]),
         section("Stories, row 1", { columns: 2, padding: 32 }, [...story(1, 0), ...story(2, 1)]),
-        section("Stories, row 2", { columns: 2, padding: 32 }, [...story(3, 0), ...story(4, 1)]),
+        section("Stories, row 2", { columns: 2, padding: 32, paddingBottom: 56 }, [
+          ...story(3, 0),
+          ...story(4, 1),
+        ]),
       ]
     },
   },
@@ -204,7 +207,7 @@ export const LAYOUTS: {
         image(`Reason ${n} icon`, { col, width: 40, ratio: 1 }),
         text(`Reason ${n} title`, title, {
           col,
-          font: "italic",
+          font: "title",
           size: 22,
           color: "#333333",
           align: "center",
@@ -263,7 +266,7 @@ export const LAYOUTS: {
             space: 0,
           }),
         ]),
-        section("Reasons", { columns: 3, padding: 0 }, [
+        section("Reasons", { columns: 3, padding: 0, paddingBottom: 56 }, [
           ...reason(1, 0, "Film"),
           ...reason(2, 1, "Food"),
           ...reason(3, 2, "Friends"),
@@ -306,8 +309,8 @@ export const LAYOUTS: {
         ]),
         section("About heading", { padding: 48 }, [
           text("Heading", "About the night", {
-            font: "body",
-            size: 24,
+            font: "title",
+            size: 30,
             color: "#111111",
             align: "center",
             space: 0,
@@ -320,7 +323,7 @@ export const LAYOUTS: {
         ]),
         section("Welcome", { columns: 2, color: "#f4f6f8", valign: "middle" }, [
           text("Heading", "Welcome to the table", {
-            font: "italic",
+            font: "title",
             size: 28,
             color: "#111111",
             space: 0,
@@ -353,7 +356,7 @@ export const LAYOUTS: {
             color: "#a8a29a",
             space: 0,
           }),
-          text(`Course ${n} dish`, name, { col: 1, font: "italic", size: 26, color: cream }),
+          text(`Course ${n} dish`, name, { col: 1, font: "title", size: 26, color: cream }),
           text(`Course ${n} scene`, scene, { col: 1, size: 14, color: "#c9c3ba", space: 8 }),
         ])
       return [
@@ -378,7 +381,7 @@ export const LAYOUTS: {
         course(3, "Dessert", "Served as the credits roll."),
         section("Book", { color: "#111111", padding: 56 }, [
           text("Text", "Seats are limited.", {
-            font: "italic",
+            font: "title",
             size: 22,
             color: cream,
             align: "center",
@@ -399,7 +402,7 @@ export const LAYOUTS: {
       const { text, button, section } = make()
       return [
         section("Letter", { color: "#ffffff", padding: 56 }, [
-          text("Greeting", "Hi there,", { font: "italic", size: 28, color: "#111111", space: 0 }),
+          text("Greeting", "Hi there,", { font: "title", size: 28, color: "#111111", space: 0 }),
           text(
             "Message",
             "We wanted to share some news with you.\n\nWrite a few short paragraphs here. Keep it personal: this is a note from the kitchen, not an advert.",
@@ -434,7 +437,7 @@ export const LAYOUTS: {
             space: 0,
           }),
           text("Dish name", "The dish from {movie}", {
-            font: "italic",
+            font: "title",
             size: 34,
             color: "#111111",
             align: "center",
@@ -470,7 +473,7 @@ export const LAYOUTS: {
             color: "#333333",
           }),
         ]),
-        section("Button", { color: "#fbf7f0", padding: 40 }, [
+        section("Button", { color: "#fbf7f0", padding: 32, paddingBottom: 56 }, [
           button("Button", "See the full recipe", {
             align: "center",
             fill: "#111111",
@@ -512,8 +515,8 @@ export const LAYOUTS: {
           }),
           text("Date", "Friday", { font: "title", size: 72, color: cream, align: "center" }),
           text("Movie", "{movie}", {
-            font: "italic",
-            size: 26,
+            font: "body",
+            size: 20,
             color: cream,
             align: "center",
             space: 8,
@@ -577,10 +580,10 @@ export const LAYOUTS: {
           image("Photo 3", { ratio: 0.75 }),
           image("Photo 4", { ratio: 0.75, col: 1 }),
         ]),
-        section("Next", { color: "#f4efe6", padding: 40 }, [
+        section("Next", { color: "#f4efe6", padding: 40, paddingBottom: 56 }, [
           text("Text", "Tell us how it went, and see what's next.", {
-            font: "italic",
-            size: 22,
+            font: "body",
+            size: 18,
             color: "#111111",
             align: "center",
             space: 0,

@@ -657,7 +657,7 @@ function Editor({ design }: { design: Design }) {
                     className={`group/section relative flex cursor-pointer flex-col outline-2 -outline-offset-2 ${picked ? "outline-[#338ced]" : "outline-transparent hover:outline-white/20"}`}
                     style={{
                       minHeight: s.height || undefined,
-                      padding: `${s.padding}px 0`,
+                      padding: `${s.padding}px 0 ${s.paddingBottom ?? s.padding}px`,
                       justifyContent:
                         s.valign === "middle"
                           ? "center"
